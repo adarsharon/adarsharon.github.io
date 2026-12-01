@@ -20,7 +20,8 @@ const INSPIRE_PROFILE_URL = "https://inspirehep.net/authors/1683407";
 const AUTHORS_FILE = "/projects/arxiv/followed_authors.json";
 const DAYS_BACK = 30;
 const NUM_CITATIONS = 3;
-const INSPIRE_PAGE_SIZE = 1000;  // INSPIRE's maximum; longer result lists are fetched page by page
+const INSPIRE_PAGE_SIZE = 100;       // small pages, fetched in parallel: INSPIRE serves them much faster than one big page
+const INSPIRE_MAX_PARALLEL = 10;     // at most this many page requests (stays under INSPIRE's rate limit)
 const INSPIRE_API = "https://inspirehep.net/api/literature";
 const REQUEST_TIMEOUT_MS = 30000;
 const EDIT_AUTHORS_URL = "https://github.com/adarsharon/adarsharon.github.io/edit/main/projects/arxiv/followed_authors.json";
@@ -373,24 +374,27 @@ function inspireUrl(params) {
   return INSPIRE_API + "?" + new URLSearchParams(params).toString();
 }
 
-function recentPapersUrl(nowMs, page = 1) {
+function recentPapersUrl(nowMs, page = 1, size = INSPIRE_PAGE_SIZE, fields = "titles,authors.full_name,arxiv_eprints,control_number,earliest_date") {
   const start = new Date(nowMs - DAYS_BACK * 86400000).toISOString().slice(0, 10);
   return inspireUrl({
     q: "arxiv_eprints.categories:hep-th and de > " + start,  // hep-th as primary or cross-list
     sort: "mostrecent",
-    size: String(INSPIRE_PAGE_SIZE),
+    size: String(size),
     page: String(page),
-    fields: "titles,authors.full_name,arxiv_eprints,control_number,earliest_date",
+    fields,
   });
 }
 
 // All pages of the recent-papers query, merged into one INSPIRE-style response.
 async function fetchRecentPapers(nowMs) {
-  const first = await fetchJson(recentPapersUrl(nowMs, 1));
-  const total = (first.hits && first.hits.total) || 0;
-  const pages = Math.ceil(total / INSPIRE_PAGE_SIZE);
-  const rest = await Promise.all(Array.from({ length: Math.max(0, pages - 1) }, (_, i) => fetchJson(recentPapersUrl(nowMs, i + 2))));
-  const hits = [first, ...rest].flatMap((d) => (d.hits && d.hits.hits) || []);
+  // A one-record request gives the total; then all pages are fetched in parallel.
+  // Measured 2026-12-01 for ~1030 papers: about 3 s, against 8-11 s for one 1000-record page.
+  const count = await fetchJson(recentPapersUrl(nowMs, 1, 1, "control_number"));
+  const total = (count.hits && count.hits.total) || 0;
+  const size = Math.max(INSPIRE_PAGE_SIZE, Math.ceil(total / INSPIRE_MAX_PARALLEL));
+  const pages = Math.ceil(total / size);
+  const all = await Promise.all(Array.from({ length: pages }, (_, i) => fetchJson(recentPapersUrl(nowMs, i + 1, size))));
+  const hits = all.flatMap((d) => (d.hits && d.hits.hits) || []);
   return { hits: { total, hits } };
 }
 
@@ -428,11 +432,20 @@ async function main() {
   await Promise.all([citationsTask, papersTask]);
   const newKeys = markSeen(st, citations.map(citationKey).concat(papers.map(paperKey)), nowMs);
   saveState(st);
-  results.innerHTML = renderSections(papers, citations, citationError, paperError, newKeys);
+  // ?demo-new: also mark the top two papers and citations as New, for display only
+  // (what this browser has seen is recorded exactly as on a normal visit).
+  const demo = typeof location !== "undefined" && /[?&]demo-new(?:[=&]|$)/.test(location.search);
+  const shownNew = new Set(newKeys);
+  if (demo) {
+    citations.slice(0, 2).forEach((c) => shownNew.add(citationKey(c)));
+    papers.slice(0, 2).forEach((p) => shownNew.add(paperKey(p)));
+  }
+  results.innerHTML = renderSections(papers, citations, citationError, paperError, shownNew);
   let visitNote;
   if (!st.prevVisitEnd) visitNote = " First visit recorded in this browser: from now on, items added since your previous visit are marked new.";
   else if (newKeys.size) visitNote = ' <span class="new-count">' + newKeys.size + " new</span> since your last visit " + ago(nowMs - st.prevVisitEnd) + ".";
   else visitNote = " Nothing new since your last visit " + ago(nowMs - st.prevVisitEnd) + ".";
+  if (demo) visitNote += " Demo: the top two items in each list are marked New for display only.";
   status.innerHTML = "Fresh data fetched at " + utcStamp(Date.now()) + " UTC." + visitNote;
 }
 
