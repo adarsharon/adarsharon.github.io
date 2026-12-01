@@ -1,450 +1,98 @@
-/*
- * New Papers: adarsharon.com/arxiv
- *
- * Runs entirely in the browser; every page load fetches fresh data from INSPIRE:
- *   1. the newest papers citing INSPIRE author INSPIRE_AUTHOR_ID;
- *   2. all hep-th papers from the last DAYS_BACK days, including those
- *      cross-listed to hep-th, of which only those with at least one followed
- *      author are shown.
- * The followed authors are listed in followed_authors.json next to this file
- * (the page links to GitHub's editor for it). Followed authors are shown in bold,
- * and items first seen on this visit are marked as new.
- *
- * Browser version of the PythonAnywhere app flask_app.py (moved here Nov 2026);
- * the author matching below follows the Python code line by line.
- */
-"use strict";
-
-const INSPIRE_AUTHOR_ID = "Adar.Sharon.1";
-const INSPIRE_PROFILE_URL = "https://inspirehep.net/authors/1683407";
-const AUTHORS_FILE = "/projects/arxiv/followed_authors.json";
-const DAYS_BACK = 30;
-const NUM_CITATIONS = 3;
-const INSPIRE_PAGE_SIZE = 1000;  // INSPIRE's maximum; longer result lists are fetched page by page
-const INSPIRE_API = "https://inspirehep.net/api/literature";
-const REQUEST_TIMEOUT_MS = 30000;
-const EDIT_AUTHORS_URL = "https://github.com/adarsharon/adarsharon.github.io/edit/main/projects/arxiv/followed_authors.json";
-
-// "New since your last visit": this browser remembers when it first saw each paper and
-// citation (localStorage). Loads less than VISIT_GAP_MS apart count as one visit, so a
-// reload keeps the markers; an item is new if this visit is the first time it was seen.
-const STATE_KEY = "arxiv-tracker-v1";
-const VISIT_GAP_MS = 30 * 60 * 1000;
-const SEEN_KEEP_MS = 90 * 86400000;
-
-// ---------------------------------------------------------------------------
-// Text helpers
-// ---------------------------------------------------------------------------
-
-function cleanText(value) {
-  if (value === null || value === undefined || value === "" || value === false) return "";
-  return String(value).split(/\s+/).filter(Boolean).join(" ");
-}
-
-function normalizeNameText(value) {
-  let v = String(value).normalize("NFKD").replace(/\p{Mn}/gu, "");
-  v = v.replace(/[^A-Za-z0-9]+/g, " ");
-  return v.toLowerCase().split(/\s+/).filter(Boolean).join(" ");
-}
-
-function nameTokens(value) {
-  const n = normalizeNameText(value);
-  return n ? n.split(" ") : [];
-}
-
-function escapeHtml(s) {
-  return String(s)
-    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;").replace(/'/g, "&#x27;");
-}
-
-const pad2 = (n) => String(n).padStart(2, "0");
-
-// ---------------------------------------------------------------------------
-// Author matching (full names, initials allowed)
-// ---------------------------------------------------------------------------
-
-function trackedAuthorCandidatesFromCode(code) {
-  const parts = code.split("_").map(normalizeNameText).filter(Boolean);
-  if (parts.length < 2) return [];
-  // A part can hold several words: a compound surname such as Parra-Martinez becomes
-  // "parra martinez", and then the whole surname has to match, not only its last word.
-  const cand = (surnamePart, given) => {
-    const surname = surnamePart.split(" ");
-    return { last: surname[surname.length - 1], surname, given, source: code };
-  };
-  const candidates = [cand(parts[0], parts.slice(1)), cand(parts[parts.length - 1], parts.slice(0, -1))];
-  const unique = [], seen = new Set();
-  for (const c of candidates) {
-    const key = JSON.stringify([c.surname, c.given]);
-    if (!seen.has(key)) { seen.add(key); unique.push(c); }
+---
+permalink: /arxiv/
+---
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>New papers</title>
+<link rel="icon" href="/projects/arxiv/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/projects/arxiv/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/projects/arxiv/apple-touch-icon.png">
+<link rel="manifest" href="/projects/arxiv/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="New papers">
+<meta name="theme-color" content="#f8f7f3">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;450;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,450;6..72,500;6..72,600&display=swap" rel="stylesheet">
+<style>
+  /* colours and fonts of adarsharon.com (styles.css) */
+  :root {
+    --paper: #f8f7f3;
+    --ink: #253438;
+    --ink2: #394c50;
+    --muted: #646f6d;
+    --line: #dbdfda;
+    --line-dark: #bac7c0;
+    --orange: #ad6a49;
+    --orange-text: #a16244;
+    --green: #46615c;
+    --serif: "Newsreader", Georgia, "Times New Roman", serif;
+    --sans: "DM Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   }
-  return unique;
-}
-
-function buildTrackedAuthorCandidates(authors, aliases) {
-  const candidates = [];
-  for (const author of authors) {
-    const codes = [author].concat((aliases && aliases[author]) || []);
-    for (const code of codes) candidates.push(...trackedAuthorCandidatesFromCode(code));
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--sans); font-size: 15px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+  a { color: inherit; text-decoration: none; }
+  a:focus-visible { outline: 2px solid var(--orange); outline-offset: 3px; }
+  ::selection { background: #d8c6b8; color: var(--ink); }
+  .page { max-width: 1040px; margin: 0 auto; padding: 18px 28px 90px; }
+  .eyebrow { display: inline-flex; align-items: center; gap: 10px; color: var(--green); font-size: 11px; text-transform: uppercase; font-weight: 700; letter-spacing: .04em; }
+  .eyebrow-line { display: inline-block; height: 1px; width: 29px; background: var(--orange); }
+  .eyebrow:hover { color: var(--ink); }
+  h1 { font: 450 clamp(36px, 4vw, 48px)/1.05 var(--serif); letter-spacing: -.04em; margin: 8px 0 4px; }
+  h1 .period { color: var(--orange); }
+  .status { color: var(--muted); font-size: 14px; margin: 0; }
+  .new-count { color: var(--orange-text); font-weight: 700; }
+  .section { margin-top: 26px; }
+  .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 20px; flex-wrap: wrap; padding-bottom: 7px; border-bottom: 1px solid var(--line-dark); }
+  .section-head h2 { font: 450 26px/1.1 var(--serif); letter-spacing: -.02em; margin: 0; }
+  .count { font: 500 14px var(--sans); letter-spacing: 0; color: var(--muted); margin-left: 12px; }
+  .count em { font-style: normal; font-weight: 700; color: var(--orange-text); }
+  .head-links { display: flex; gap: 22px; font-size: 14px; font-weight: 600; color: var(--ink2); }
+  .head-links a { transition: color .2s; }
+  .head-links a span { color: var(--orange); }
+  .head-links a:hover { color: var(--orange); }
+  .list { list-style: none; margin: 0; padding: 0; }
+  .item { border-bottom: 1px solid var(--line); padding: 9px 12px 10px; }
+  .item.new { box-shadow: inset 3px 0 0 var(--orange); }
+  .item-top { display: flex; align-items: baseline; gap: 14px; font-size: 12.5px; color: var(--muted); }
+  .paper-id { color: var(--green); font-weight: 600; font-size: 13px; }
+  .date { font-variant-numeric: tabular-nums; }
+  .new-label { display: inline-block; background: var(--orange-text); color: var(--paper); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; line-height: 1; padding: 4px 7px 3px; border-radius: 3px; vertical-align: 1px; }
+  .title { display: block; color: var(--orange-text); font-weight: 600; font-size: 16px; line-height: 1.35; margin: 2px 0 3px; }
+  .title:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  /* not yet opened: orange titles; already opened: ink titles and grey arXiv numbers */
+  .title:visited { color: var(--ink); }
+  .paper-id:visited { color: var(--muted); }
+  .authors { color: var(--muted); font-size: 13.5px; line-height: 1.5; }
+  .authors strong { color: var(--ink); font-weight: 600; }
+  .cite { display: flex; align-items: baseline; gap: 16px; padding: 6px 12px; }
+  .cite .date { flex: none; font-size: 12.5px; color: var(--muted); }
+  .cite-body { min-width: 0; }
+  .cite .new-label { margin-right: 10px; }
+  .cite .title { display: inline; font-size: 15px; margin: 0 10px 0 0; }
+  .cite .authors { display: inline; font-size: 13.5px; }
+  .empty { color: var(--muted); font-style: italic; padding: 16px 12px; margin: 0; }
+  @media (max-width: 700px) {
+    .page { padding: 14px 16px 70px; }
+    .section { margin-top: 22px; }
+    .section-head h2 { font-size: 24px; }
+    .item { padding: 8px 6px 9px; }
+    .cite { padding: 6px 6px; }
   }
-  const unique = [], seen = new Set();
-  for (const c of candidates) {
-    const key = JSON.stringify([c.surname, c.given, c.source]);
-    if (!seen.has(key)) { seen.add(key); unique.push(c); }
-  }
-  return unique;
-}
-
-function parseAuthorName(name) {
-  name = cleanText(name);
-  if (!name) return null;
-  if (name.includes(",")) {
-    const i = name.indexOf(",");
-    const lastTokens = nameTokens(name.slice(0, i));
-    const givenTokens = nameTokens(name.slice(i + 1));
-    if (!lastTokens.length) return null;
-    return { last: lastTokens[lastTokens.length - 1], surname: lastTokens, given: givenTokens };
-  }
-  const tokens = nameTokens(name);  // "First Last" form: the surname is some tail of the tokens
-  if (!tokens.length) return null;
-  if (tokens.length === 1) return { last: tokens[0], surname: tokens, given: [] };
-  return { last: tokens[tokens.length - 1], surname: tokens, given: tokens.slice(0, -1) };
-}
-
-function tokenMatches(expected, seen) {
-  if (expected === seen) return true;
-  if (expected.length === 1 && seen.startsWith(expected)) return true;
-  if (seen.length === 1 && expected.startsWith(seen)) return true;
-  return false;
-}
-
-function givenNamesMatch(expected, seen) {
-  if (!expected.length) return true;
-  if (!seen.length) return false;
-  if (!tokenMatches(expected[0], seen[0])) return false;
-  if (expected.length === 1 || seen.length === 1) return true;
-  const shared = Math.min(expected.length, seen.length);
-  for (let i = 0; i < shared; i++) {
-    if (!tokenMatches(expected[i], seen[i])) return false;
-  }
-  if (seen.length < expected.length) return seen.every((t) => t.length === 1);
-  return true;
-}
-
-function endsWith(tokens, tail) {
-  return tail.length <= tokens.length && tail.every((t, i) => tokens[tokens.length - tail.length + i] === t);
-}
-
-function authorMatches(tracked, actual) {
-  return tracked.last === actual.last &&
-    (tracked.surname.length < 2 || endsWith(actual.surname, tracked.surname)) &&
-    givenNamesMatch(tracked.given, actual.given);
-}
-
-function findMatchingTrackedAuthors(authorsList, candidates) {
-  const matches = [];
-  for (const authorName of authorsList) {
-    const actual = parseAuthorName(authorName);
-    if (actual === null) continue;
-    for (const tracked of candidates) {
-      if (authorMatches(tracked, actual)) { matches.push(cleanText(authorName)); break; }
-    }
-  }
-  const seen = new Set(), unique = [];
-  for (const m of matches) {
-    const key = normalizeNameText(m);
-    if (!seen.has(key)) { seen.add(key); unique.push(m); }
-  }
-  return unique;
-}
-
-// ---------------------------------------------------------------------------
-// INSPIRE records -> papers and citations
-// ---------------------------------------------------------------------------
-
-function parseInspireDate(value, nowMs) {
-  value = cleanText(value);
-  const patterns = [/^(\d{4})-(\d{1,2})-(\d{1,2})$/, /^(\d{4})-(\d{1,2})$/, /^(\d{4})$/];
-  for (const re of patterns) {
-    const m = value.match(re);
-    if (!m) continue;
-    const y = +m[1], mo = m[2] ? +m[2] : 1, d = m[3] ? +m[3] : 1;
-    const ms = Date.UTC(y, mo - 1, d);
-    const back = new Date(ms);
-    if (back.getUTCFullYear() === y && back.getUTCMonth() === mo - 1 && back.getUTCDate() === d) return ms;
-  }
-  return nowMs;  // missing or unreadable date: treated as "now", as in the Python version
-}
-
-function formatDot(ms) {
-  const d = new Date(ms);
-  return d.getUTCFullYear() + "." + pad2(d.getUTCMonth() + 1) + "." + pad2(d.getUTCDate());
-}
-
-function firstTitle(md) {
-  const titles = md.titles || [];
-  if (!titles.length) return "No title";
-  return "title" in titles[0] ? titles[0].title : "No title";
-}
-
-function getFirstArxivId(md) {
-  for (const e of md.arxiv_eprints || []) {
-    const v = cleanText(e.value || "");
-    if (v) return v;
-  }
-  return "";
-}
-
-function processRecentPapers(data, candidates, nowMs) {
-  const papers = [];
-  for (const hit of (data.hits && data.hits.hits) || []) {
-    const md = hit.metadata || {};
-    const authorsList = [];
-    for (const a of md.authors || []) {
-      const fullName = cleanText(a.full_name || "");
-      if (fullName) authorsList.push(fullName);
-    }
-    const matched = findMatchingTrackedAuthors(authorsList, candidates);
-    if (!matched.length) continue;
-    const arxivId = getFirstArxivId(md);
-    const recordId = "control_number" in md ? md.control_number : (hit.id || "");
-    papers.push({
-      title: cleanText(firstTitle(md)),
-      authors: authorsList,
-      matched_authors: matched,
-      published: parseInspireDate(md.earliest_date || "", nowMs),
-      id: arxivId ? "https://arxiv.org/abs/" + arxivId : "https://inspirehep.net/literature/" + recordId,
-      arxiv_id: arxivId ? arxivId : String(recordId),
-    });
-  }
-  papers.sort((a, b) => b.published - a.published);  // stable: ties keep INSPIRE order
-  return papers;
-}
-
-function processCitations(data) {
-  const out = [];
-  for (const hit of (data.hits && data.hits.hits) || []) {
-    const md = hit.metadata || {};
-    const authorsData = md.authors || [];
-    let authors = authorsData.slice(0, 5).map((a) => a.full_name || "");
-    if (authorsData.length > 5) authors.push("et al.");
-    out.push({
-      title: cleanText(firstTitle(md)),
-      authors: authors.map(cleanText).filter(Boolean),
-      date: md.earliest_date || "",
-      record_id: md.control_number || "",
-    });
-  }
-  return out;
-}
-
-// ---------------------------------------------------------------------------
-// HTML
-// ---------------------------------------------------------------------------
-
-function formatAuthorName(author) {
-  author = cleanText(author);
-  if (!author.includes(",")) return author;
-  const i = author.indexOf(",");
-  const last = cleanText(author.slice(0, i)), given = cleanText(author.slice(i + 1));
-  if (!last || !given) return author;
-  return given + " " + last;
-}
-
-// Author list with the followed authors in bold.
-function formatAuthorsHtml(list, matched) {
-  const followed = new Set((matched || []).map(normalizeNameText));
-  return list.map((a) => {
-    const name = formatAuthorName(a);
-    if (!name) return "";
-    return followed.has(normalizeNameText(cleanText(a))) ? "<strong>" + escapeHtml(name) + "</strong>" : escapeHtml(name);
-  }).filter(Boolean).join("; ");
-}
-
-const NEW_LABEL = '<span class="new-label">New</span>';
-const ext = (url) => 'href="' + escapeHtml(url) + '" target="_blank" rel="noopener"';
-
-function paperKey(p) { return "p:" + p.arxiv_id; }
-function citationKey(c) { return "c:" + c.record_id; }
-
-function formatPaperHtml(p, isNew) {
-  return '<li class="item' + (isNew ? " new" : "") + '">' +
-    '<div class="item-top"><a class="paper-id" ' + ext(p.id) + '>' + escapeHtml(p.arxiv_id) + '</a>' +
-    '<span class="date">' + escapeHtml(formatDot(p.published)) + '</span>' + (isNew ? NEW_LABEL : "") + '</div>' +
-    '<a class="title" ' + ext(p.id) + '>' + escapeHtml(p.title) + '</a>' +
-    '<div class="authors">' + formatAuthorsHtml(p.authors, p.matched_authors) + '</div></li>';
-}
-
-function formatCitationHtml(c, isNew) {
-  const dateStr = c.date ? c.date.slice(0, 10).replace(/-/g, ".") : "Unknown date";
-  const link = c.record_id ? "https://inspirehep.net/literature/" + c.record_id : "https://inspirehep.net/literature";
-  const lastNames = c.authors.map((a) => (a === "et al." ? "et al." : a.split(",")[0].trim()));
-  // one line: date, title, authors (wraps only when the title is too long)
-  return '<li class="item cite' + (isNew ? " new" : "") + '">' +
-    '<span class="date">' + escapeHtml(dateStr) + '</span><span class="cite-body">' + (isNew ? NEW_LABEL : "") +
-    '<a class="title" ' + ext(link) + '>' + escapeHtml(c.title) + '</a>' +
-    (lastNames.length ? '<span class="authors">' + escapeHtml(lastNames.join(", ")) + '</span>' : "") + '</span></li>';
-}
-
-function sectionHead(title, total, nNew, links) {  // total = null: show only the number of new items
-  const parts = (total === null ? [] : [String(total)]).concat(nNew ? ['<em>' + nNew + ' new</em>'] : []);
-  const count = parts.join(" &middot; ");
-  return '<div class="section-head"><h2>' + title + (count ? '<span class="count">' + count + '</span>' : "") + '</h2>' +
-    '<div class="head-links">' + links.map(([label, url]) => '<a ' + ext(url) + '>' + label + '&nbsp;<span>&#8599;</span></a>').join("") + '</div></div>';
-}
-
-function renderSections(papers, citations, citationError, paperError, newKeys) {
-  newKeys = newKeys || new Set();
-  const nNewC = citations.filter((c) => newKeys.has(citationKey(c))).length;
-  const nNewP = papers.filter((p) => newKeys.has(paperKey(p))).length;
-  const out = ['<section class="section">', sectionHead("Citations", null, nNewC, [["INSPIRE profile", INSPIRE_PROFILE_URL]])];
-  if (citations.length) out.push('<ul class="list">' + citations.map((c) => formatCitationHtml(c, newKeys.has(citationKey(c)))).join("") + '</ul>');
-  else out.push('<p class="empty">' + (citationError ? "Could not load citations: " + escapeHtml(citationError) : "No recent citations found.") + '</p>');
-  out.push('</section><section class="section">');
-  out.push(sectionHead("Followed authors", papers.length, nNewP, [["Edit list", EDIT_AUTHORS_URL], ["arXiv hep-th", "https://arxiv.org/list/hep-th/new"]]));
-  if (papers.length) out.push('<ul class="list">' + papers.map((p) => formatPaperHtml(p, newKeys.has(paperKey(p)))).join("") + '</ul>');
-  else out.push('<p class="empty">' + (paperError ? "Could not load papers: " + escapeHtml(paperError) : "No recent papers found.") + '</p>');
-  out.push('</section>');
-  return out.join("");
-}
-
-// ---------------------------------------------------------------------------
-// Visit memory (per browser)
-// ---------------------------------------------------------------------------
-
-function loadState() {
-  try { return JSON.parse(localStorage.getItem(STATE_KEY)) || {}; } catch (_) { return {}; }
-}
-function saveState(st) {
-  try { localStorage.setItem(STATE_KEY, JSON.stringify(st)); } catch (_) { /* private mode etc. */ }
-}
-function beginVisit(st, now) {
-  st.seen = st.seen || {};
-  if (!st.lastLoad || now - st.lastLoad > VISIT_GAP_MS) {
-    st.prevVisitEnd = st.lastLoad || null;
-    st.visitStart = now;
-  }
-  st.lastLoad = now;
-  return st;
-}
-// Records the keys as seen and returns those that are new on this visit.
-function markSeen(st, keys, now) {
-  const isNew = new Set();
-  for (const k of keys) {
-    if (!(k in st.seen)) st.seen[k] = now;
-    if (st.prevVisitEnd && st.seen[k] >= st.visitStart) isNew.add(k);
-  }
-  for (const [k, t] of Object.entries(st.seen)) if (now - t > SEEN_KEEP_MS) delete st.seen[k];
-  return isNew;
-}
-function ago(ms) {
-  const min = Math.round(ms / 60000);
-  if (min < 60) return min + (min === 1 ? " minute" : " minutes") + " ago";
-  const h = Math.round(min / 60);
-  if (h < 48) return h + (h === 1 ? " hour" : " hours") + " ago";
-  return Math.round(h / 24) + " days ago";
-}
-
-// ---------------------------------------------------------------------------
-// Network (retries on 429/5xx like the Python session did)
-// ---------------------------------------------------------------------------
-
-async function fetchJson(url, attempts = 3) {
-  let lastErr;
-  for (let i = 0; i < attempts; i++) {
-    if (i > 0) await new Promise((r) => setTimeout(r, 800 * 2 ** (i - 1)));
-    try {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), REQUEST_TIMEOUT_MS);
-      let resp;
-      try { resp = await fetch(url, { signal: ctrl.signal }); } finally { clearTimeout(timer); }
-      if (resp.ok) return await resp.json();
-      lastErr = new Error(new URL(url).host + " returned " + resp.status);
-      if (![429, 500, 502, 503, 504].includes(resp.status)) break;
-    } catch (e) {
-      lastErr = e.name === "AbortError" ? new Error("request timed out") : e;
-    }
-  }
-  throw lastErr;
-}
-
-function inspireUrl(params) {
-  return INSPIRE_API + "?" + new URLSearchParams(params).toString();
-}
-
-function recentPapersUrl(nowMs, page = 1) {
-  const start = new Date(nowMs - DAYS_BACK * 86400000).toISOString().slice(0, 10);
-  return inspireUrl({
-    q: "arxiv_eprints.categories:hep-th and de > " + start,  // hep-th as primary or cross-list
-    sort: "mostrecent",
-    size: String(INSPIRE_PAGE_SIZE),
-    page: String(page),
-    fields: "titles,authors.full_name,arxiv_eprints,control_number,earliest_date",
-  });
-}
-
-// All pages of the recent-papers query, merged into one INSPIRE-style response.
-async function fetchRecentPapers(nowMs) {
-  const first = await fetchJson(recentPapersUrl(nowMs, 1));
-  const total = (first.hits && first.hits.total) || 0;
-  const pages = Math.ceil(total / INSPIRE_PAGE_SIZE);
-  const rest = await Promise.all(Array.from({ length: Math.max(0, pages - 1) }, (_, i) => fetchJson(recentPapersUrl(nowMs, i + 2))));
-  const hits = [first, ...rest].flatMap((d) => (d.hits && d.hits.hits) || []);
-  return { hits: { total, hits } };
-}
-
-function citationsUrl() {
-  return inspireUrl({
-    q: "refersto author " + INSPIRE_AUTHOR_ID,
-    sort: "mostrecent",
-    size: String(NUM_CITATIONS),
-    fields: "titles,authors.full_name,control_number,earliest_date",
-  });
-}
-
-function utcStamp(ms) {
-  const d = new Date(ms);
-  return d.getUTCFullYear() + "-" + pad2(d.getUTCMonth() + 1) + "-" + pad2(d.getUTCDate()) +
-    " " + pad2(d.getUTCHours()) + ":" + pad2(d.getUTCMinutes());
-}
-
-async function main() {
-  const status = document.getElementById("status");
-  const results = document.getElementById("results");
-  const nowMs = Date.now();
-  const st = beginVisit(loadState(), nowMs);
-  saveState(st);
-  let citations = [], papers = [], citationError = "", paperError = "";
-  const citationsTask = fetchJson(citationsUrl())
-    .then((d) => { citations = processCitations(d); })
-    .catch((e) => { citationError = e.message || String(e); });
-  const papersTask = Promise.all([fetchJson(AUTHORS_FILE + "?t=" + nowMs, 1), fetchRecentPapers(nowMs)])
-    .then(([cfg, d]) => {
-      const candidates = buildTrackedAuthorCandidates(cfg.authors || [], cfg.aliases || {});
-      papers = processRecentPapers(d, candidates, nowMs);
-    })
-    .catch((e) => { paperError = e.message || String(e); });
-  await Promise.all([citationsTask, papersTask]);
-  const newKeys = markSeen(st, citations.map(citationKey).concat(papers.map(paperKey)), nowMs);
-  saveState(st);
-  results.innerHTML = renderSections(papers, citations, citationError, paperError, newKeys);
-  let visitNote;
-  if (!st.prevVisitEnd) visitNote = " First visit recorded in this browser: from now on, items added since your previous visit are marked new.";
-  else if (newKeys.size) visitNote = ' <span class="new-count">' + newKeys.size + " new</span> since your last visit " + ago(nowMs - st.prevVisitEnd) + ".";
-  else visitNote = " Nothing new since your last visit " + ago(nowMs - st.prevVisitEnd) + ".";
-  status.innerHTML = "Fresh data fetched at " + utcStamp(Date.now()) + " UTC." + visitNote;
-}
-
-if (typeof module !== "undefined" && module.exports) {
-  module.exports = {
-    cleanText, normalizeNameText, buildTrackedAuthorCandidates, parseAuthorName, findMatchingTrackedAuthors,
-    parseInspireDate, processRecentPapers, processCitations, formatPaperHtml, formatCitationHtml,
-    renderSections, recentPapersUrl, citationsUrl, formatDot, fetchRecentPapers, beginVisit, markSeen, ago,
-    formatAuthorsHtml,
-  };
-}
-if (typeof document !== "undefined") {
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", main);
-  else main();
-}
+</style>
+</head>
+<body>
+<main class="page">
+<header>
+<a class="eyebrow" href="/"><span class="eyebrow-line"></span>adarsharon.com</a>
+<h1>New papers<span class="period">.</span></h1>
+<p class="status" id="status">Fetching from INSPIRE&hellip;</p>
+</header>
+<div id="results"></div>
+</main>
+<script src="/projects/arxiv/arxiv_tracker.js?v=7"></script>
+</body>
+</html>
