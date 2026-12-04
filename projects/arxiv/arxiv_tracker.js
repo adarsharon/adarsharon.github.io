@@ -407,6 +407,57 @@ function citationsUrl() {
   });
 }
 
+// ---------------------------------------------------------------------------
+// Which arXiv listing INSPIRE has caught up to
+// ---------------------------------------------------------------------------
+// INSPIRE adds each arXiv listing in one batch, a few hours after arXiv announces it
+// (in the evening US Eastern time, Sunday to Thursday). A record created before 20:00
+// Eastern belongs to that day's listing; one created later belongs to the next day's;
+// weekend days fall back to Friday's. Single stragglers (a late record for an older
+// paper) are ignored: a listing counts only once at least LISTING_MIN_RECORDS of its
+// recent hep-th records are on INSPIRE.
+const LISTING_MIN_RECORDS = 5;
+const LISTING_RECENT_DAYS = 10;
+const ET_PARTS = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", hourCycle: "h23",
+});
+
+function listingDayOf(createdMs) {  // returns the listing's date as a UTC-midnight timestamp
+  const p = {};
+  for (const { type, value } of ET_PARTS.formatToParts(new Date(createdMs))) p[type] = +value;
+  let day = Date.UTC(p.year, p.month - 1, p.day) + (p.hour >= 20 ? 86400000 : 0);
+  const wd = new Date(day).getUTCDay();
+  if (wd === 6) day -= 86400000;          // Saturday -> Friday's listing
+  else if (wd === 0) day -= 2 * 86400000; // Sunday (before the evening announcement) -> Friday's
+  return day;
+}
+
+// The newest listing INSPIRE has, and when it added it (median creation time of its records).
+function inspireListing(data, nowMs) {
+  const byDay = new Map();
+  for (const hit of (data.hits && data.hits.hits) || []) {
+    const created = Date.parse(hit.created || "");
+    if (!isFinite(created) || nowMs - created > LISTING_RECENT_DAYS * 86400000) continue;
+    const day = listingDayOf(created);
+    if (!byDay.has(day)) byDay.set(day, []);
+    byDay.get(day).push(created);
+  }
+  const days = [...byDay.keys()].filter((d) => byDay.get(d).length >= LISTING_MIN_RECORDS).sort((a, b) => b - a);
+  if (!days.length) return null;
+  const times = byDay.get(days[0]).sort((a, b) => a - b);
+  return { day: days[0], added: times[Math.floor(times.length / 2)] };
+}
+
+function formatListingLine(listing) {
+  const d = new Date(listing.day);
+  const date = d.toLocaleDateString("en-GB", { timeZone: "UTC", weekday: "long" }) + ", " +
+    d.toLocaleDateString("en-GB", { timeZone: "UTC", day: "numeric", month: "long" });
+  const added = new Date(listing.added).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" })
+    .replace(/\s?AM$/, " am").replace(/\s?PM$/, " pm");
+  return "INSPIRE is up to date through arXiv's listing for <strong>" + escapeHtml(date) + "</strong>" +
+    " (added " + escapeHtml(added) + ").";
+}
+
 function utcStamp(ms) {
   const d = new Date(ms);
   return d.getUTCFullYear() + "-" + pad2(d.getUTCMonth() + 1) + "-" + pad2(d.getUTCDate()) +
@@ -419,7 +470,7 @@ async function main() {
   const nowMs = Date.now();
   const st = beginVisit(loadState(), nowMs);
   saveState(st);
-  let citations = [], papers = [], citationError = "", paperError = "";
+  let citations = [], papers = [], citationError = "", paperError = "", listing = null;
   const citationsTask = fetchJson(citationsUrl())
     .then((d) => { citations = processCitations(d); })
     .catch((e) => { citationError = e.message || String(e); });
@@ -427,6 +478,7 @@ async function main() {
     .then(([cfg, d]) => {
       const candidates = buildTrackedAuthorCandidates(cfg.authors || [], cfg.aliases || {});
       papers = processRecentPapers(d, candidates, nowMs);
+      try { listing = inspireListing(d, nowMs); } catch (_) { listing = null; }
     })
     .catch((e) => { paperError = e.message || String(e); });
   await Promise.all([citationsTask, papersTask]);
@@ -447,6 +499,8 @@ async function main() {
   else visitNote = " Nothing new since your last visit " + ago(nowMs - st.prevVisitEnd) + ".";
   if (demo) visitNote += " Demo: the top two items in each list are marked New for display only.";
   status.innerHTML = "Fresh data fetched at " + utcStamp(Date.now()) + " UTC." + visitNote;
+  const listingEl = document.getElementById("listing");
+  if (listingEl && listing) { listingEl.innerHTML = formatListingLine(listing); listingEl.hidden = false; }
 }
 
 if (typeof module !== "undefined" && module.exports) {
@@ -454,7 +508,7 @@ if (typeof module !== "undefined" && module.exports) {
     cleanText, normalizeNameText, buildTrackedAuthorCandidates, parseAuthorName, findMatchingTrackedAuthors,
     parseInspireDate, processRecentPapers, processCitations, formatPaperHtml, formatCitationHtml,
     renderSections, recentPapersUrl, citationsUrl, formatDot, fetchRecentPapers, beginVisit, markSeen, ago,
-    formatAuthorsHtml,
+    formatAuthorsHtml, listingDayOf, inspireListing, formatListingLine,
   };
 }
 if (typeof document !== "undefined") {

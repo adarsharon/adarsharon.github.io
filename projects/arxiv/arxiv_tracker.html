@@ -47,6 +47,8 @@ permalink: /arxiv/
   h1 .period { color: var(--orange); }
   .status { color: var(--muted); font-size: 14px; margin: 0; }
   .new-count { color: var(--orange-text); font-weight: 700; }
+  .listing { color: var(--ink2); font-size: 14px; margin: 0 0 2px; }
+  .listing strong { color: var(--ink); font-weight: 600; }
   .section { margin-top: 26px; }
   .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 20px; flex-wrap: wrap; padding-bottom: 7px; border-bottom: 1px solid var(--line-dark); }
   .section-head h2 { font: 450 26px/1.1 var(--serif); letter-spacing: -.02em; margin: 0; }
@@ -91,10 +93,11 @@ permalink: /arxiv/
 <header>
 <a class="eyebrow" href="/"><span class="eyebrow-line"></span>adarsharon.com</a>
 <h1>New papers<span class="period">.</span></h1>
+<p class="listing" id="listing" hidden></p>
 <p class="status" id="status">Fetching from INSPIRE&hellip;</p>
 </header>
 <div id="results"></div>
 </main>
-<script src="/projects/arxiv/arxiv_tracker.js?v=9"></script>
+<script src="/projects/arxiv/arxiv_tracker.js?v=10"></script>
 </body>
 </html>
