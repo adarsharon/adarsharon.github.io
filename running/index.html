@@ -251,6 +251,9 @@ dialog.sheet h3 { font: 600 13px var(--sans); color: var(--green); margin: 18px 
 }
 
 .zone-list { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+
+.codebox { display: flex; align-items: center; gap: 12px; background: var(--paper-dark); border: 1px solid var(--line-dark); padding: 12px 14px; }
+.codebox code { flex: 1; font: 600 17px/1.3 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: .04em; color: var(--ink); word-break: break-all; user-select: all; }
 </style>
 </head>
 <body>
@@ -263,6 +266,7 @@ dialog.sheet h3 { font: 600 13px var(--sans); color: var(--green); margin: 18px 
     <label class="check"><input type="checkbox" id="lockRemember" checked> Remember this device for <select id="lockDays"><option value="7">7 days</option><option value="30">30 days</option><option value="90">90 days</option><option value="365" selected>1 year</option></select></label>
     <p class="error" id="lockError" role="alert"></p>
     <button class="primary" id="lockBtn" type="submit">Open</button>
+    <p style="margin:14px 0 0;text-align:center"><button type="button" class="text-btn" id="forgotBtn" hidden>Forgot your password?</button></p>
   </form>
 </div>
 
@@ -312,6 +316,12 @@ dialog.sheet h3 { font: 600 13px var(--sans); color: var(--green); margin: 18px 
     </div>
     <small class="field" style="color:var(--muted);margin-top:-6px">Anyone can download the encrypted file and try passwords, so a short phrase of a few words is best.</small>
     <label class="check" id="setDaysRow">Remember this device for <select id="setDays"><option value="7">7 days</option><option value="30">30 days</option><option value="90">90 days</option><option value="365" selected>1 year</option></select></label>
+
+    <div id="recSection">
+      <h3>Recovery code</h3>
+      <p style="font-size:13px;color:var(--ink2);margin:0 0 10px">Your recovery code opens the page if you forget your password. If you've lost it, or think someone else has seen it, make a new one; the old one then stops working.</p>
+      <button type="button" class="ghost" id="newRecBtn">Make a new recovery code</button>
+    </div>
 
     <p class="error" id="setupError" role="alert"></p>
     <div class="dialog-actions">
@@ -367,15 +377,42 @@ dialog.sheet h3 { font: 600 13px var(--sans); color: var(--green); margin: 18px 
   </form>
 </dialog>
 
+<dialog class="sheet" id="upgradeDlg">
+  <form method="dialog" id="upgradeForm">
+    <h2>One-time upgrade</h2>
+    <p>Your running data is being split into one file per year, so each Update only rewrites the current year. While that happens, the page sets up a <b>recovery code</b>: the only way back in if you forget your password.</p>
+    <div class="codebox"><code id="upCode"></code><button type="button" class="ghost" id="upCopy">Copy</button></div>
+    <p class="how" style="margin-top:10px">Save it somewhere safe that isn't this page, such as your password manager or a note on your phone. It's shown only now (you can make a new one later in Settings).</p>
+    <label class="check"><input type="checkbox" id="upSaved"> I've saved the recovery code</label>
+    <p class="error" id="upError" role="alert"></p>
+    <div class="dialog-actions"><span style="flex:1"></span><button type="submit" class="primary" id="upBtn">Upgrade</button></div>
+  </form>
+</dialog>
+
+<dialog class="sheet" id="recDlg">
+  <form method="dialog" id="recForm">
+    <h2>New recovery code</h2>
+    <p>Once you save, this code replaces your old one, which stops working.</p>
+    <div class="codebox"><code id="recCode"></code><button type="button" class="ghost" id="recCopy">Copy</button></div>
+    <label class="check" style="margin-top:14px"><input type="checkbox" id="recSaved"> I've saved the new code somewhere safe</label>
+    <p class="error" id="recError" role="alert"></p>
+    <div class="dialog-actions"><span style="flex:1"></span><button type="button" class="ghost" id="recCancel">Cancel</button><button type="submit" class="primary" id="recSave">Save</button></div>
+  </form>
+</dialog>
+
 <script>
 "use strict";
 /* adarsharon.com/running — private running log.
-   All data lives in running/data.json, encrypted with AES-256-GCM under a key derived from the password
-   (PBKDF2-SHA256). The intervals.icu key and the GitHub token are stored inside that encrypted data. */
+   Storage (in the site repo, all encrypted):
+     running/data/core.json   races, race history, settings, heart-rate zones; also holds the data key,
+                              wrapped twice: once by the password, once by the recovery code
+     running/data/YYYY.json   that year's runs
+   Every file is AES-256-GCM encrypted with the same random data key. The password and the recovery code
+   each unlock that key (PBKDF2-SHA256). Saves go to GitHub as one commit, touching only the files that changed. */
 
-const REPO = "adarsharon/adarsharon.github.io", DATA_PATH = "running/data.json", BRANCH = "main";
+const REPO = "adarsharon/adarsharon.github.io", BRANCH = "main", DIR = "running/data", LEGACY = "running/data.json";
 const KDF_ITER = 600000;
-const LS_KEY = "running:key", LS_ENV = "running:env";
+const LS_KEY = "running:key", LS_CACHE = "running:cache";
 const $ = id => document.getElementById(id);
 const DAY = 86400000;
 const TODAY = new Date(); TODAY.setHours(0, 0, 0, 0);
@@ -384,24 +421,43 @@ const TODAY = new Date(); TODAY.setHours(0, 0, 0, 0);
 const enc = new TextEncoder(), dec = new TextDecoder();
 const b64 = buf => { let s = ""; const a = new Uint8Array(buf); for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000)); return btoa(s); };
 const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-async function deriveKey(pass, salt, iter) {
-  const base = await crypto.subtle.importKey("raw", enc.encode(pass), "PBKDF2", false, ["deriveKey"]);
+const rnd = n => crypto.getRandomValues(new Uint8Array(n));
+async function kek(secret, salt, iter) {
+  const base = await crypto.subtle.importKey("raw", enc.encode(secret), "PBKDF2", false, ["deriveKey"]);
   return crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: iter, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"]);
 }
+const importDek = raw => crypto.subtle.importKey("raw", raw, { name: "AES-GCM" }, true, ["encrypt", "decrypt"]);
 async function gzip(bytes) { return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer()); }
 async function gunzip(bytes) { return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()); }
-async function encryptData(obj, key, salt, iter) {
-  const iv = crypto.getRandomValues(new Uint8Array(12));
+async function seal(obj, key) {
+  const iv = rnd(12);
   const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, await gzip(enc.encode(JSON.stringify(obj))));
-  return { v: 1, kdf: "PBKDF2-SHA256", iter, salt: b64(salt), iv: b64(iv), ct: b64(ct), updated: obj.updated };
+  return { iv: b64(iv), ct: b64(ct) };
 }
-async function decryptData(env, key) {
-  const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(env.iv) }, key, unb64(env.ct));
+async function open_(box, key) {
+  const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(box.iv) }, key, unb64(box.ct));
   return JSON.parse(dec.decode(await gunzip(new Uint8Array(pt))));
 }
+async function wrap(dekRaw, secret) {
+  const salt = rnd(16), k = await kek(secret, salt, KDF_ITER), iv = rnd(12);
+  return { salt: b64(salt), iter: KDF_ITER, iv: b64(iv), key: b64(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, k, dekRaw)) };
+}
+async function unwrap(w, secret) {
+  const k = await kek(secret, unb64(w.salt), w.iter);
+  return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(w.iv) }, k, unb64(w.key)));
+}
+const RC_ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const newRecoveryCode = () => Array.from(rnd(25), b => RC_ALPHA[b % 32]).join("").match(/.{5}/g).join("-");
+const normCode = s => s.toUpperCase().replace(/[^A-Z0-9]/g, "").match(/.{1,5}/g)?.join("-") || "";
 
 /* ---------------- state ---------------- */
-let ENV = null, KEY = null, SALT = null, ITER = KDF_ITER, DATA = null;
+let CORE = null;          // core.json as stored (plaintext header + wraps + sealed box)
+let YEARS = {};           // year -> stored year file
+let LEGACY_ENV = null;    // old single-file data.json, until upgraded
+let DEK = null, DEK_RAW = null;
+let DATA = null;          // { settings, races, history, hrZones, runs: {id: run} }
+let SAVED = {};           // path -> JSON of the plaintext last saved/loaded, to save only what changed
+let typedSecret = null;   // the password typed at unlock, kept only until the upgrade step
 let runs = [], byDay = {}, races = [], views = [], current = null, month = new Date(TODAY.getFullYear(), TODAY.getMonth(), 1);
 
 const store = {
@@ -409,69 +465,147 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
   del(k) { try { localStorage.removeItem(k); } catch {} },
 };
+const getJSON = async path => { try { const r = await fetch(`/${path}?t=${Date.now()}`, { cache: "no-store" }); return r.ok ? await r.json() : null; } catch { return null; } };
 
-async function loadEnvelope() {
-  let fetched = null;
-  try { const r = await fetch(`/${DATA_PATH}?t=${Date.now()}`, { cache: "no-store" }); if (r.ok) fetched = await r.json(); } catch {}
-  const cached = store.get(LS_ENV);
-  // right after a save, GitHub Pages can take a minute to serve the new file; use whichever copy is newer
-  if (cached && (!fetched || (cached.updated || "") > (fetched.updated || ""))) return cached;
-  return fetched;
+async function loadFiles() {
+  const core = await getJSON(`${DIR}/core.json`), cache = store.get(LS_CACHE);
+  // right after a save, GitHub Pages can take a minute to serve the new files; use whichever copy is newer
+  if (cache && cache.core && (!core || (cache.core.updated || "") > (core.updated || ""))) { CORE = cache.core; YEARS = cache.years || {}; }
+  else if (core) { CORE = core; YEARS = {}; }
+  if (CORE) {
+    const missing = (CORE.years || []).filter(y => !YEARS[y]);
+    const got = await Promise.all(missing.map(y => getJSON(`${DIR}/${y}.json`)));
+    missing.forEach((y, i) => { if (got[i]) YEARS[y] = got[i]; });
+    return true;
+  }
+  LEGACY_ENV = await getJSON(LEGACY);
+  return !!LEGACY_ENV;
+}
+
+async function decryptAll() {
+  const core = await open_(CORE, DEK);
+  const runsAll = {};
+  for (const y of CORE.years || []) {
+    if (!YEARS[y]) throw new Error(`The ${y} file couldn't be loaded. Reload the page.`);
+    const yd = await open_(YEARS[y], DEK);
+    Object.assign(runsAll, yd.runs || {});
+  }
+  DATA = { ...core, runs: runsAll };
+  SAVED = snapshotFiles();
 }
 
 async function tryRemembered() {
   const r = store.get(LS_KEY);
-  if (!r || !ENV || r.exp < Date.now() || r.salt !== ENV.salt) { if (r && r.exp < Date.now()) store.del(LS_KEY); return false; }
-  try {
-    const key = await crypto.subtle.importKey("raw", unb64(r.k), { name: "AES-GCM" }, true, ["encrypt", "decrypt"]);
-    DATA = await decryptData(ENV, key); KEY = key; SALT = unb64(ENV.salt); ITER = ENV.iter; return true;
-  } catch { store.del(LS_KEY); return false; }
+  if (!r || !CORE || r.exp < Date.now() || r.keyId !== CORE.keyId) { if (r && (r.exp < Date.now() || (CORE && r.keyId !== CORE.keyId))) store.del(LS_KEY); return false; }
+  try { DEK_RAW = unb64(r.dek); DEK = await importDek(DEK_RAW); await decryptAll(); return true; }
+  catch { store.del(LS_KEY); DEK = DEK_RAW = null; return false; }
 }
-async function remember(days) {
-  if (!days) { store.del(LS_KEY); return; }
-  store.set(LS_KEY, { k: b64(await crypto.subtle.exportKey("raw", KEY)), salt: b64(SALT), exp: Date.now() + days * DAY });
+function remember(days) {
+  if (!days || !CORE) { store.del(LS_KEY); return; }
+  store.set(LS_KEY, { dek: b64(DEK_RAW), keyId: CORE.keyId, exp: Date.now() + days * DAY });
 }
 
 /* ---------------- lock screen ---------------- */
-function showLock() {
-  $("app").hidden = true; $("lock").hidden = false;
-  if (ENV && ENV.setup) {
-    $("lockHint").textContent = "First visit: enter the setup code from Claude. You'll choose your own password next.";
-    $("lockLabel").textContent = "Setup code";
-    $("lockRemember").closest(".check").hidden = true;
-  }
-  $("lockPass").focus();
+let lockMode = "password";
+function setLockMode(mode) {
+  lockMode = mode;
+  const rec = mode === "recovery";
+  $("lockLabel").textContent = rec ? "Recovery code" : "Password";
+  $("lockHint").textContent = rec ? "Enter the recovery code you saved. You'll choose a new password next." : "This page is private. Enter your password to open it.";
+  $("lockPass").type = rec ? "text" : "password";
+  $("lockPass").autocomplete = rec ? "off" : "current-password";
+  $("forgotBtn").textContent = rec ? "Use my password instead" : "Forgot your password?";
+  $("forgotBtn").hidden = !CORE;  // the recovery code exists once the data has been upgraded
+  $("lockError").textContent = ""; $("lockPass").value = ""; $("lockPass").focus();
 }
+function showLock() { $("app").hidden = true; $("lock").hidden = false; setLockMode("password"); }
+$("forgotBtn").onclick = () => setLockMode(lockMode === "password" ? "recovery" : "password");
 $("lockForm").addEventListener("submit", async e => {
   e.preventDefault();
-  if (!ENV) { $("lockError").textContent = "The data file couldn't be loaded. Check your connection and reload."; return; }
+  if (!CORE && !LEGACY_ENV) { $("lockError").textContent = "The data couldn't be loaded. Check your connection and reload."; return; }
+  const secret = lockMode === "recovery" ? normCode($("lockPass").value) : $("lockPass").value;
   $("lockBtn").disabled = true; $("lockBtn").textContent = "Opening…"; $("lockError").textContent = "";
   try {
-    const salt = unb64(ENV.salt), key = await deriveKey($("lockPass").value, salt, ENV.iter);
-    DATA = await decryptData(ENV, key); KEY = key; SALT = salt; ITER = ENV.iter;
-    if (!ENV.setup) await remember($("lockRemember").checked ? +$("lockDays").value : 0);
+    if (CORE) {
+      DEK_RAW = await unwrap(lockMode === "recovery" ? CORE.wraps.rec : CORE.wraps.pw, secret);
+      DEK = await importDek(DEK_RAW);
+      await decryptAll();
+    } else {
+      // old single file: its key came straight from the password
+      const k = await kek(secret, unb64(LEGACY_ENV.salt), LEGACY_ENV.iter);
+      const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(LEGACY_ENV.iv) }, k, unb64(LEGACY_ENV.ct));
+      DATA = JSON.parse(dec.decode(await gunzip(new Uint8Array(pt))));
+      typedSecret = secret;
+    }
+    const days = $("lockRemember").checked ? +$("lockDays").value : 0;
     $("lockPass").value = "";
     openApp();
-    if (ENV.setup) openSettings(true);
+    if (!CORE) openUpgrade(days);
+    else if (lockMode === "recovery") { remember(days); openSettings("reset"); }
+    else remember(days);
   } catch {
-    $("lockError").textContent = ENV.setup ? "That setup code isn't right." : "Wrong password.";
+    DEK = DEK_RAW = null;
+    $("lockError").textContent = lockMode === "recovery" ? "That recovery code isn't right." : "Wrong password.";
   } finally { $("lockBtn").disabled = false; $("lockBtn").textContent = "Open"; }
 });
 
-/* ---------------- saving ---------------- */
+/* ---------------- files and saving ---------------- */
+const yearOf = r => (r.start || "").slice(0, 4);
+function plainFiles() {
+  const { runs: all, ...core } = DATA, files = { [`${DIR}/core.json`]: core };
+  for (const r of Object.values(all || {})) { const y = yearOf(r); if (!/^\d{4}$/.test(y)) continue; (files[`${DIR}/${y}.json`] ||= { year: +y, runs: {} }).runs[r.id] = r; }
+  return files;
+}
+function snapshotFiles() { const out = {}; for (const [p, v] of Object.entries(plainFiles())) out[p] = JSON.stringify(v); return out; }
+
 const ghHeaders = () => ({ Authorization: `Bearer ${DATA.settings.ghToken}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" });
-async function save(message) {
+async function gh(path, opts = {}) {
+  const r = await fetch(`https://api.github.com/repos/${REPO}${path}`, { ...opts, headers: { ...ghHeaders(), ...(opts.body ? { "Content-Type": "application/json" } : {}) }, cache: "no-store" });
+  if (r.status === 401 || r.status === 403) throw new Error("GitHub refused the token. Check it in Settings (it needs Contents: Read and write on this repository).");
+  return r;
+}
+// one commit with several files: blobs inline in a new tree, a commit on top of main, then move main to it
+async function commitFiles(files, removals, message) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const ref = await gh(`/git/ref/heads/${BRANCH}`); if (!ref.ok) throw new Error(`Couldn't read the repository (${ref.status}).`);
+    const head = (await ref.json()).object.sha;
+    const cm = await gh(`/git/commits/${head}`); const baseTree = (await cm.json()).tree.sha;
+    const tree = Object.entries(files).map(([path, obj]) => ({ path, mode: "100644", type: "blob", content: JSON.stringify(obj) }))
+      .concat(removals.map(path => ({ path, mode: "100644", type: "blob", sha: null })));
+    const t = await gh(`/git/trees`, { method: "POST", body: JSON.stringify({ base_tree: baseTree, tree }) });
+    if (!t.ok) throw new Error(`Saving to GitHub failed at the tree step (${t.status}).`);
+    const c = await gh(`/git/commits`, { method: "POST", body: JSON.stringify({ message, tree: (await t.json()).sha, parents: [head] }) });
+    if (!c.ok) throw new Error(`Saving to GitHub failed at the commit step (${c.status}).`);
+    const u = await gh(`/git/refs/heads/${BRANCH}`, { method: "PATCH", body: JSON.stringify({ sha: (await c.json()).sha }) });
+    if (u.ok) return;
+    if (u.status !== 422 || attempt) throw new Error(`Saving to GitHub failed (${u.status}).`);   // 422: main moved meanwhile, try again on top of it
+  }
+}
+// save whatever changed since the last save; `force` lists paths to write even if unchanged
+async function save(message, { force = [], removals = [] } = {}) {
   if (!DATA.settings || !DATA.settings.ghToken) throw new Error("Add your GitHub token in Settings to save.");
-  DATA.updated = new Date().toISOString();
-  const env = await encryptData(DATA, KEY, SALT, ITER);
-  const url = `https://api.github.com/repos/${REPO}/contents/${DATA_PATH}`;
-  const cur = await fetch(`${url}?ref=${BRANCH}&t=${Date.now()}`, { headers: ghHeaders(), cache: "no-store" });
-  if (cur.status === 401 || cur.status === 403) throw new Error("GitHub refused the token. Check it in Settings (it needs Contents: Read and write on this repository).");
-  const sha = cur.ok ? (await cur.json()).sha : undefined;
-  const body = { message, content: btoa(JSON.stringify(env, null, 0)), branch: BRANCH, ...(sha ? { sha } : {}) };
-  const put = await fetch(url, { method: "PUT", headers: { ...ghHeaders(), "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  if (!put.ok) { const t = await put.text(); throw new Error(`Saving to GitHub failed (${put.status}). ${t.slice(0, 140)}`); }
-  ENV = env; store.set(LS_ENV, env);
+  const plain = plainFiles(), now = new Date().toISOString();
+  const changed = Object.keys(plain).filter(p => force.includes(p) || SAVED[p] !== JSON.stringify(plain[p]));
+  const gone = Object.keys(SAVED).filter(p => !plain[p]);
+  if (!changed.length && !gone.length && !removals.length) return false;
+  const corePath = `${DIR}/core.json`;
+  if (!changed.includes(corePath)) changed.push(corePath);      // core carries the year list and the timestamp
+  const years = Object.keys(plain).filter(p => p !== corePath).map(p => +p.match(/(\d{4})\.json$/)[1]).sort();
+  const out = {}, newYears = { ...YEARS };
+  for (const p of changed) {
+    if (p === corePath) continue;
+    const y = +p.match(/(\d{4})\.json$/)[1];
+    out[p] = newYears[y] = { v: 2, year: y, updated: now, ...(await seal(plain[p], DEK)) };
+  }
+  for (const p of gone) delete newYears[+p.match(/(\d{4})\.json$/)[1]];
+  const newCore = { ...CORE, v: 2, updated: now, years, ...(await seal(plain[corePath], DEK)) };
+  out[corePath] = newCore;
+  await commitFiles(out, gone.concat(removals), message);
+  CORE = newCore; YEARS = newYears;
+  for (const p of changed) SAVED[p] = JSON.stringify(plain[p]);
+  for (const p of gone) delete SAVED[p];
+  store.set(LS_CACHE, { core: CORE, years: YEARS });
+  return true;
 }
 
 /* ---------------- intervals.icu sync ---------------- */
@@ -484,11 +618,11 @@ function fromIcu(a, old) {
     dist: a.distance || 0, secs: a.moving_time || a.elapsed_time || 0, elev: a.total_elevation_gain || 0,
     hrAvg: a.average_heartrate ? Math.round(a.average_heartrate) : null, hrMax: a.max_heartrate ? Math.round(a.max_heartrate) : null,
     cad: cad ? Math.round(cad) : null, load: a.icu_training_load != null ? Math.round(a.icu_training_load) : null,
-    cal: a.calories || null, zones: Array.isArray(a.icu_hr_zone_times) && a.icu_hr_zone_times.some(x => x > 0) ? a.icu_hr_zone_times : (old && old.zones) || null,
+    cal: a.calories || null, zones: Array.isArray(a.icu_hr_zone_times) && a.icu_hr_zone_times.some(x => x > 0) ? a.icu_hr_zone_times : null,
     src: "icu",
   };
 }
-function streamsToDetail(streams, run) {
+function streamsToDetail(streams) {
   const get = t => { if (Array.isArray(streams)) { const s = streams.find(x => x.type === t); return s ? s.data : null; } return streams[t] ? (streams[t].data || streams[t]) : null; };
   const time = get("time"), dist = get("distance"), hr = get("heartrate"), alt = get("altitude") || get("fixed_altitude");
   if (!time || !dist || !time.length) return null;
@@ -515,17 +649,12 @@ function streamsToDetail(streams, run) {
   return { splits, stream: pts };
 }
 async function fetchDetail(r) {
-  const base = "https://intervals.icu/api/v1/activity/" + encodeURIComponent(r.id);
-  const detail = {};
-  try {
-    const s = await fetch(`${base}/streams?types=time,distance,heartrate,altitude`, { headers: icuHeaders() });
-    if (s.ok) Object.assign(detail, streamsToDetail(await s.json(), r) || {});
-  } catch {}
+  const base = "https://intervals.icu/api/v1/activity/" + encodeURIComponent(r.id), detail = {};
+  try { const s = await fetch(`${base}/streams?types=time,distance,heartrate,altitude`, { headers: icuHeaders() }); if (s.ok) Object.assign(detail, streamsToDetail(await s.json()) || {}); } catch {}
   try {
     const a = await fetch(`${base}?intervals=true`, { headers: icuHeaders() });
     if (a.ok) {
-      const j = await a.json();
-      const iv = (j.icu_intervals || []).filter(x => x.distance > 0 && (x.moving_time || x.elapsed_time));
+      const iv = ((await a.json()).icu_intervals || []).filter(x => x.distance > 0 && (x.moving_time || x.elapsed_time));
       if (iv.length > 1) detail.intervals = iv.map((x, i) => ({ label: x.label || ({ WORK: "Work", RECOVERY: "Recovery", WARMUP: "Warm-up", COOLDOWN: "Cool-down", REST: "Rest" }[x.type] || `Interval ${i + 1}`), m: Math.round(x.distance), secs: x.moving_time || x.elapsed_time, hr: x.average_heartrate ? Math.round(x.average_heartrate) : null, hrMax: x.max_heartrate ? Math.round(x.max_heartrate) : null }));
     }
   } catch {}
@@ -533,45 +662,47 @@ async function fetchDetail(r) {
 }
 async function update() {
   const s = DATA.settings || {};
-  if (!s.apiKey || !s.athleteId || !s.ghToken) { openSettings(false); setStatus("Add your intervals.icu and GitHub details first.", "err"); return; }
+  if (!s.apiKey || !s.athleteId || !s.ghToken) { openSettings(); setStatus("Add your intervals.icu and GitHub details first.", "err"); return; }
   const btn = $("updateBtn"); btn.disabled = true; btn.classList.add("busy");
   try {
     setStatus("Checking intervals.icu…");
-    const oldest = s.lastSync ? new Date(new Date(s.lastSync).getTime() - 14 * DAY).toISOString().slice(0, 10) : "2010-01-01";
+    const oldZones = JSON.stringify(DATA.hrZones || null);
+    try {
+      const ar = await fetch(`https://intervals.icu/api/v1/athlete/${encodeURIComponent(s.athleteId)}`, { headers: icuHeaders() });
+      if (ar.ok) {
+        const ss = ((await ar.json()).sportSettings || []).find(x => (x.types || []).some(isRun));
+        if (ss && Array.isArray(ss.hr_zones) && ss.hr_zones.length >= 2) {
+          const bounds = ss.hr_zones.map(Number).filter(v => v > 0);
+          DATA.hrZones = { bounds, names: Array.isArray(ss.hr_zone_names) ? ss.hr_zone_names.map((n, i) => `Z${i + 1} ${n}`) : null, lthr: ss.lthr || null, maxHr: ss.max_hr || bounds[bounds.length - 1] };
+        }
+      }
+    } catch {}
+    const zonesChanged = JSON.stringify(DATA.hrZones || null) !== oldZones;
+    // normally only the last couple of weeks; everything again if the zones changed, so every run's zone times are refreshed
+    const oldest = s.lastSync && !zonesChanged ? new Date(new Date(s.lastSync).getTime() - 14 * DAY).toISOString().slice(0, 10) : "2010-01-01";
     const newest = new Date(Date.now() + 2 * DAY).toISOString().slice(0, 10);
     const res = await fetch(`https://intervals.icu/api/v1/athlete/${encodeURIComponent(s.athleteId)}/activities?oldest=${oldest}&newest=${newest}`, { headers: icuHeaders() });
     if (res.status === 401 || res.status === 403) throw new Error("intervals.icu refused the API key or athlete ID. Check them in Settings.");
     if (!res.ok) throw new Error(`intervals.icu answered ${res.status}. Try again in a minute.`);
     const list = (await res.json()).filter(a => isRun(a.type) && a.distance > 0);
-    const before = JSON.stringify([DATA.runs, DATA.hrZones]);
-    try {
-      const ar = await fetch(`https://intervals.icu/api/v1/athlete/${encodeURIComponent(s.athleteId)}`, { headers: icuHeaders() });
-      if (ar.ok) {
-        const ath = await ar.json(), ss = (ath.sportSettings || []).find(x => (x.types || []).some(isRun));
-        if (ss && Array.isArray(ss.hr_zones) && ss.hr_zones.length >= 2) {
-          const bounds = ss.hr_zones.map(Number).filter(v => v > 0);
-          const names = Array.isArray(ss.hr_zone_names) ? ss.hr_zone_names.map((n, i) => `Z${i + 1} ${n}`) : null;
-          DATA.hrZones = { bounds, names, lthr: ss.lthr || null, maxHr: ss.max_hr || bounds[bounds.length - 1] };
-        }
-      }
-    } catch {}
     let added = 0;
     for (const a of list) { const id = String(a.id); if (!DATA.runs[id]) added++; DATA.runs[id] = fromIcu(a, DATA.runs[id]); }
     const need = Object.values(DATA.runs).filter(r => r.src === "icu" && !r.detail && (r.detailTries || 0) < 3).sort((a, b) => b.start.localeCompare(a.start));
     let done = 0;
     const worker = async () => { while (need.length) { const r = need.shift(); const d = await fetchDetail(r); r.detailTries = (r.detailTries || 0) + 1; if (d) r.detail = d; done++; setStatus(`Fetching run details… ${done}`); } };
     await Promise.all([worker(), worker(), worker()]);
-    if (JSON.stringify([DATA.runs, DATA.hrZones]) === before) { setStatus("Up to date · no new runs", "ok"); return; }  // nothing changed: don't commit
+    const runsChanged = Object.keys(plainFiles()).some(p => !p.endsWith("core.json") && SAVED[p] !== JSON.stringify(plainFiles()[p]));
+    if (!runsChanged && !zonesChanged) { setStatus("Up to date · no new runs", "ok"); return; }   // nothing changed: don't commit
     s.lastSync = new Date().toISOString();
     setStatus("Saving…");
-    await save(`Running data: ${added ? added + " new run" + (added > 1 ? "s" : "") : "refresh"}`);
+    await save(added ? `Running data: ${added} new run${added > 1 ? "s" : ""}` : zonesChanged ? "Running data: new heart-rate zones" : "Running data: refresh");
     rebuild(); render(false);
-    setStatus(added ? `Added ${added} new run${added > 1 ? "s" : ""} · saved` : "Up to date · saved", "ok");
+    setStatus((added ? `Added ${added} new run${added > 1 ? "s" : ""}` : zonesChanged ? "Heart-rate zones updated" : "Updated") + " · saved", "ok");
   } catch (e) { setStatus(e.message || "Update failed.", "err"); }
   finally { btn.disabled = false; btn.classList.remove("busy"); }
 }
 function setStatus(msg, kind) { const el = $("updated"); el.textContent = msg; el.className = "updated" + (kind ? " " + kind : ""); }
-function idleStatus() { setStatus(DATA.updated ? "Updated " + new Date(DATA.updated).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : ""); }
+function idleStatus() { const u = CORE && CORE.updated; setStatus(u ? "Updated " + new Date(u).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : ""); }
 
 /* ---------------- formatting ---------------- */
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -827,46 +958,98 @@ function closeRun() { $("panel").classList.remove("on"); $("scrim").classList.re
 $("scrim").onclick = closeRun;
 addEventListener("keydown", e => { if (e.key === "Escape" && $("panel").classList.contains("on")) closeRun(); });
 
-/* ---------------- settings, races, history ---------------- */
-let firstSetup = false;
-function openSettings(first) {
-  firstSetup = !!first;
-  const s = DATA.settings || {};
-  $("setupTitle").textContent = first ? "Welcome — finish setting up" : "Settings";
-  $("setupIntro").textContent = first ? "Choose your own password, then connect intervals.icu and GitHub. The setup code stops working once you save." : "Your keys are stored inside the encrypted data file, so they only work after your password unlocks it.";
-  $("pwLabel").textContent = first ? "Your password" : "New password (leave empty to keep)";
+/* ---------------- one-time upgrade from the single data.json ---------------- */
+let upgradeDays = 365, pendingCode = null;
+function openUpgrade(days) {
+  upgradeDays = days; pendingCode = newRecoveryCode();
+  $("upCode").textContent = pendingCode; $("upSaved").checked = false; $("upError").textContent = "";
+  $("upgradeDlg").showModal();
+}
+$("upgradeDlg").addEventListener("cancel", e => e.preventDefault());
+$("upCopy").onclick = () => copyCode(pendingCode, $("upCopy"));
+$("upgradeForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!$("upSaved").checked) { $("upError").textContent = "Save the recovery code first, then tick the box."; return; }
+  $("upBtn").disabled = true; $("upBtn").textContent = "Upgrading…"; $("upError").textContent = "";
+  try {
+    DEK_RAW = rnd(32); DEK = await importDek(DEK_RAW);
+    CORE = { v: 2, keyId: b64(rnd(9)), wraps: { pw: await wrap(DEK_RAW, typedSecret), rec: await wrap(DEK_RAW, pendingCode) }, years: [] };
+    YEARS = {}; SAVED = {};
+    await save("Running data: split into one file per year, add recovery code", { removals: [LEGACY] });
+    LEGACY_ENV = null; typedSecret = null; pendingCode = null;
+    remember(upgradeDays);
+    $("upgradeDlg").close(); idleStatus(); setStatus("Upgraded · one file per year, recovery code set", "ok");
+  } catch (ex) {
+    CORE = null; DEK = DEK_RAW = null;
+    $("upError").textContent = ex.message || "The upgrade failed. Nothing was changed; try again.";
+  } finally { $("upBtn").disabled = false; $("upBtn").textContent = "Upgrade"; }
+});
+function copyCode(code, btn) {
+  const done = () => { const t = btn.textContent; btn.textContent = "Copied"; setTimeout(() => btn.textContent = t, 1500); };
+  (navigator.clipboard ? navigator.clipboard.writeText(code) : Promise.reject()).then(done).catch(() => {
+    const r = document.createRange(); r.selectNodeContents(btn.previousElementSibling); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+  });
+}
+
+/* ---------------- settings ---------------- */
+let settingsMode = "normal";   // "normal" | "reset" (after unlocking with the recovery code)
+function openSettings(mode) {
+  settingsMode = mode === "reset" ? "reset" : "normal";
+  const s = DATA.settings || {}, reset = settingsMode === "reset";
+  $("setupTitle").textContent = reset ? "Choose a new password" : "Settings";
+  $("setupIntro").textContent = reset ? "You opened the page with your recovery code. Choose a new password; the recovery code keeps working too." : "Your keys are stored inside the encrypted data, so they only work after your password unlocks it.";
+  $("pwLabel").textContent = reset ? "New password" : "New password (leave empty to keep)";
   $("setAthlete").value = s.athleteId || ""; $("setApiKey").value = s.apiKey || ""; $("setToken").value = s.ghToken || "";
   $("setPass1").value = $("setPass2").value = ""; $("setupError").textContent = "";
-  $("setupCancel").hidden = first; $("lockNowBtn").hidden = first;
+  $("setupCancel").hidden = reset; $("lockNowBtn").hidden = reset; $("recSection").hidden = reset || !CORE; $("setDaysRow").hidden = !reset;
   $("setupDlg").showModal();
 }
-$("setupDlg").addEventListener("cancel", e => { if (firstSetup) e.preventDefault(); });
+$("setupDlg").addEventListener("cancel", e => { if (settingsMode === "reset") e.preventDefault(); });
 $("setupCancel").onclick = () => $("setupDlg").close();
-$("lockNowBtn").onclick = () => { store.del(LS_KEY); location.reload(); };
+$("lockNowBtn").onclick = () => { store.del(LS_KEY); store.del(LS_CACHE); location.reload(); };
 $("setupForm").addEventListener("submit", async e => {
   e.preventDefault();
   const p1 = $("setPass1").value, p2 = $("setPass2").value, err = $("setupError");
   const athlete = $("setAthlete").value.trim(), apiKey = $("setApiKey").value.trim(), token = $("setToken").value.trim();
-  if (firstSetup && !p1) { err.textContent = "Choose a password."; return; }
+  if (settingsMode === "reset" && !p1) { err.textContent = "Choose a new password."; return; }
   if (p1 && p1.length < 8) { err.textContent = "Use at least 8 characters (a short phrase is best)."; return; }
   if (p1 !== p2) { err.textContent = "The two passwords don't match."; return; }
   if (!token) { err.textContent = "The GitHub token is needed to save anything."; return; }
   if (athlete && !/^i?\d+$/.test(athlete)) { err.textContent = "The athlete ID looks like i123456."; return; }
+  if (!CORE) { err.textContent = "Finish the upgrade first."; return; }
   $("setupSave").disabled = true; $("setupSave").textContent = "Saving…"; err.textContent = "";
-  const before = { settings: { ...(DATA.settings || {}) }, KEY, SALT, ITER };
+  const before = { settings: { ...(DATA.settings || {}) }, pw: CORE.wraps.pw };
   try {
     DATA.settings = { ...(DATA.settings || {}), athleteId: athlete, apiKey, ghToken: token };
-    if (p1) { SALT = crypto.getRandomValues(new Uint8Array(16)); ITER = KDF_ITER; KEY = await deriveKey(p1, SALT, ITER); }
-    await save(firstSetup ? "Running page: first setup" : p1 ? "Running page: new password" : "Running page: settings");
-    if (p1) await remember(+$("setDays").value);
-    const wasFirst = firstSetup; firstSetup = false; $("setupDlg").close();
-    setStatus(wasFirst ? "Set up · press Update to fetch your runs from intervals.icu" : "Settings saved", "ok");
+    if (p1) CORE.wraps = { ...CORE.wraps, pw: await wrap(DEK_RAW, p1) };   // only the small core file changes
+    const saved = await save(p1 ? "Running page: new password" : "Running page: settings", { force: p1 ? [`${DIR}/core.json`] : [] });
+    if (settingsMode === "reset") remember(+$("setDays").value);
+    $("setupDlg").close();
+    setStatus(saved || p1 ? (p1 ? "New password saved" : "Settings saved") : "No changes", "ok");
   } catch (ex) {
-    DATA.settings = before.settings; KEY = before.KEY; SALT = before.SALT; ITER = before.ITER;
+    DATA.settings = before.settings; CORE.wraps = { ...CORE.wraps, pw: before.pw };
     err.textContent = ex.message || "Saving failed.";
   } finally { $("setupSave").disabled = false; $("setupSave").textContent = "Save"; }
 });
 
+/* new recovery code */
+$("newRecBtn").onclick = () => { pendingCode = newRecoveryCode(); $("recCode").textContent = pendingCode; $("recSaved").checked = false; $("recError").textContent = ""; $("recDlg").showModal(); };
+$("recCopy").onclick = () => copyCode(pendingCode, $("recCopy"));
+$("recCancel").onclick = () => { pendingCode = null; $("recDlg").close(); };
+$("recForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!$("recSaved").checked) { $("recError").textContent = "Save the new code first, then tick the box."; return; }
+  const old = CORE.wraps.rec;
+  $("recSave").disabled = true; $("recError").textContent = "";
+  try {
+    CORE.wraps = { ...CORE.wraps, rec: await wrap(DEK_RAW, pendingCode) };
+    await save("Running page: new recovery code", { force: [`${DIR}/core.json`] });
+    pendingCode = null; $("recDlg").close(); setStatus("New recovery code saved · the old one no longer works", "ok");
+  } catch (ex) { CORE.wraps = { ...CORE.wraps, rec: old }; $("recError").textContent = ex.message || "Saving failed."; }
+  finally { $("recSave").disabled = false; }
+});
+
+/* ---------------- races and race history ---------------- */
 let editingRace = null;
 function openRace(id) {
   editingRace = id || null;
@@ -882,7 +1065,7 @@ $("raceCancel").onclick = () => $("raceDlg").close();
 async function saveWith(mutate, message, errEl, btn) {
   const snapshot = JSON.stringify({ races: DATA.races, history: DATA.history });
   btn.disabled = true; errEl.textContent = "";
-  try { mutate(); await save(message); rebuild(); render(false); return true; }
+  try { mutate(); await save(message); rebuild(); render(false); idleStatus(); return true; }
   catch (ex) { const s = JSON.parse(snapshot); DATA.races = s.races; DATA.history = s.history; errEl.textContent = ex.message || "Saving failed."; return false; }
   finally { btn.disabled = false; }
 }
@@ -891,9 +1074,8 @@ $("raceForm").addEventListener("submit", async e => {
   const v = { name: $("raceName").value.trim(), distance: $("raceDist").value.trim(), result: $("raceResult").value.trim() || undefined, raceDate: $("raceDate").value, start: $("raceStart").value };
   if (v.start > v.raceDate) { $("raceError").textContent = "Training has to start before race day."; return; }
   const id = editingRace || (v.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "-" + v.raceDate.slice(0, 4));
-  const ok = await saveWith(() => {
-    DATA.races = (DATA.races || []).filter(r => r.id !== id).concat([{ id, ...v }]);
-  }, `Running page: ${editingRace ? "edit" : "add"} race ${v.name}`, $("raceError"), $("raceSave"));
+  const ok = await saveWith(() => { DATA.races = (DATA.races || []).filter(r => r.id !== id).concat([{ id, ...v }]); },
+    `Running page: ${editingRace ? "edit" : "add"} race ${v.name}`, $("raceError"), $("raceSave"));
   if (ok) { current = id; rebuild(); render(true); $("raceDlg").close(); }
 });
 $("raceDelete").onclick = async () => {
@@ -914,7 +1096,7 @@ $("histForm").addEventListener("submit", async e => {
 function toggleMenu(force) { const open = force ?? $("layout").classList.contains("closed"); $("layout").classList.toggle("closed", !open); $("menuBtn").setAttribute("aria-expanded", String(open)); }
 $("menuBtn").onclick = () => toggleMenu();
 $("updateBtn").onclick = update;
-$("settingsBtn").onclick = () => openSettings(false);
+$("settingsBtn").onclick = () => openSettings();
 
 function render(scrollToToday) {
   const v = views.find(x => x.key === current) || views[0];
@@ -935,8 +1117,8 @@ function openApp() {
 }
 
 (async function start() {
-  ENV = await loadEnvelope();
-  if (ENV && await tryRemembered()) openApp(); else showLock();
+  const ok = await loadFiles();
+  if (ok && CORE && await tryRemembered()) openApp(); else showLock();
 })();
 </script>
 </body>
