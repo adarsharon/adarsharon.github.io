@@ -299,7 +299,7 @@ dialog.sheet h3 { font: 600 13px var(--sans); color: var(--green); margin: 18px 
 
     <h3>GitHub (saving your data)</h3>
     <div class="how" id="ghHow">Create a fine-grained token at <b>github.com → Settings → Developer settings → Fine-grained tokens</b>:
-      <ol><li>Repository access: <b>Only select repositories</b> → adarsharon.github.io</li><li>Permissions → Repository → <b>Contents: Read and write</b></li><li>Pick an expiration (a year is fine), then copy the token here.</li></ol></div>
+      <ol><li>Resource owner: <b>adarsharon</b> (you)</li><li>Repository access: <b>Only select repositories</b>, then pick <b>adarsharon.github.io</b>. The repository permissions only appear after this step.</li><li>Under Permissions, find <b>Contents</b> (on newer GitHub: click <b>Add permissions</b> and tick Contents) and set it to <b>Read and write</b>.</li><li>Pick an expiration (a year is fine), click <b>Generate token</b>, and copy it here.</li></ol></div>
     <label class="field"><span>Token</span><input id="setToken" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label>
 
     <h3 id="pwHead">Password</h3>
