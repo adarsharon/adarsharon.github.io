@@ -249,6 +249,8 @@ dialog.sheet h3 { font: 600 13px var(--sans); color: var(--green); margin: 18px 
   dialog.sheet { padding: 20px 16px; }
   .icon-btn { width: 34px; height: 34px; }
 }
+
+.zone-list { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
 </style>
 </head>
 <body>
@@ -541,14 +543,25 @@ async function update() {
     if (res.status === 401 || res.status === 403) throw new Error("intervals.icu refused the API key or athlete ID. Check them in Settings.");
     if (!res.ok) throw new Error(`intervals.icu answered ${res.status}. Try again in a minute.`);
     const list = (await res.json()).filter(a => isRun(a.type) && a.distance > 0);
-    const before = JSON.stringify(DATA.runs);
+    const before = JSON.stringify([DATA.runs, DATA.hrZones]);
+    try {
+      const ar = await fetch(`https://intervals.icu/api/v1/athlete/${encodeURIComponent(s.athleteId)}`, { headers: icuHeaders() });
+      if (ar.ok) {
+        const ath = await ar.json(), ss = (ath.sportSettings || []).find(x => (x.types || []).some(isRun));
+        if (ss && Array.isArray(ss.hr_zones) && ss.hr_zones.length >= 2) {
+          const bounds = ss.hr_zones.map(Number).filter(v => v > 0);
+          const names = Array.isArray(ss.hr_zone_names) ? ss.hr_zone_names.map((n, i) => `Z${i + 1} ${n}`) : null;
+          DATA.hrZones = { bounds, names, lthr: ss.lthr || null, maxHr: ss.max_hr || bounds[bounds.length - 1] };
+        }
+      }
+    } catch {}
     let added = 0;
     for (const a of list) { const id = String(a.id); if (!DATA.runs[id]) added++; DATA.runs[id] = fromIcu(a, DATA.runs[id]); }
     const need = Object.values(DATA.runs).filter(r => r.src === "icu" && !r.detail && (r.detailTries || 0) < 3).sort((a, b) => b.start.localeCompare(a.start));
     let done = 0;
     const worker = async () => { while (need.length) { const r = need.shift(); const d = await fetchDetail(r); r.detailTries = (r.detailTries || 0) + 1; if (d) r.detail = d; done++; setStatus(`Fetching run details… ${done}`); } };
     await Promise.all([worker(), worker(), worker()]);
-    if (JSON.stringify(DATA.runs) === before) { setStatus("Up to date · no new runs", "ok"); return; }  // nothing changed: don't commit
+    if (JSON.stringify([DATA.runs, DATA.hrZones]) === before) { setStatus("Up to date · no new runs", "ok"); return; }  // nothing changed: don't commit
     s.lastSync = new Date().toISOString();
     setStatus("Saving…");
     await save(`Running data: ${added ? added + " new run" + (added > 1 ? "s" : "") : "refresh"}`);
@@ -573,6 +586,14 @@ const suspicious = r => r.pace < 180;
 const DIST = [[0, "Under 5 km"], [5, "5–10 km"], [10, "10–15 km"], [15, "15–21 km"], [21, "21–30 km"], [30, "30 km +"]];
 const distBin = m => DIST.filter(([k]) => m / 1000 >= k).length - 1;
 const ZONE5 = ["Z1 Recovery", "Z2 Endurance", "Z3 Tempo", "Z4 Threshold", "Z5 Max"];
+// heart-rate zones: the athlete's own from intervals.icu once fetched; until then generic placeholders
+function hrZones() {
+  const z = DATA && DATA.hrZones;
+  if (z && Array.isArray(z.bounds) && z.bounds.length >= 2) return { bounds: z.bounds, names: z.names && z.names.length === z.bounds.length ? z.names : z.bounds.map((_, i) => `Z${i + 1}`), own: true };
+  return { bounds: [130, 145, 160, 172, 200], names: ZONE5, own: false };
+}
+const ZC7 = ["#b6c5bf", "#86a49a", "#567a70", "#d6ae80", "#c48256", "#a65a3e", "#7a3732"];
+const zoneColor = (i, n) => n <= 5 ? `var(--z${Math.min(5, Math.round(i * 4 / Math.max(1, n - 1)) + 1)})` : ZC7[Math.round(i * 6 / Math.max(1, n - 1))];
 const totals = list => {
   const dist = list.reduce((a, r) => a + r.dist, 0), secs = list.reduce((a, r) => a + r.secs, 0);
   const withHr = list.filter(r => r.hrAvg), hs = withHr.reduce((a, r) => a + r.secs, 0);
@@ -731,27 +752,27 @@ function hrChart(stream, hrMax) {
   const x = t => L + t * (W - L - R), y = v => T + (hi - v) / (hi - lo) * (H - T - B);
   const paces = sp.map(v => 1000 / v), pmin = paces.length ? Math.min(...paces) - 10 : 0, pmax = paces.length ? Math.max(...paces) + 10 : 1;
   const py = p => T + (p - pmin) / (pmax - pmin) * (H - T - B);
-  const zb = [[lo, 130, "var(--z1)"], [130, 145, "var(--z2)"], [145, 160, "var(--z3)"], [160, 172, "var(--z4)"], [172, hi, "var(--z5)"]];
+  const Z = hrZones(), zb = Z.bounds.map((b, i) => [i ? Z.bounds[i - 1] : lo, i === Z.bounds.length - 1 ? hi : b, zoneColor(i, Z.bounds.length)]).filter(([a, b]) => b > lo && a < hi).map(([a, b, c]) => [Math.max(a, lo), Math.min(b, hi), c]);
   return `<h4>Heart rate and pace</h4><div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Heart rate and pace over the run">
     ${hrs.length ? zb.map(([a, b, c]) => `<rect x="${L}" y="${y(b)}" width="${W - L - R}" height="${y(a) - y(b)}" fill="${c}" opacity=".25"/>`).join("") : ""}
     ${hrs.length ? [120, 140, 160, 180].filter(v => v < hi && v > lo).map(v => `<text x="${L - 6}" y="${y(v) + 4}" font-size="10" text-anchor="end" fill="#646f6d">${v}</text>`).join("") : ""}
     ${paces.length ? `<text x="${W - R + 6}" y="${T + 9}" font-size="10" fill="#646f6d">${fmtPace(pmin + 10).replace(" /km", "")}</text><text x="${W - R + 6}" y="${H - B}" font-size="10" fill="#646f6d">${fmtPace(pmax - 10).replace(" /km", "")}</text>
-    <polyline fill="none" stroke="#394c50" stroke-width="1.2" stroke-dasharray="3 3" points="${pts.filter(p => p[2] > 0.5).map(p => `${x(p[0])},${py(1000 / p[2])}`).join(" ")}"/>` : ""}
-    ${hrs.length ? `<polyline fill="none" stroke="#9c3542" stroke-width="1.8" points="${pts.filter(p => p[1]).map(p => `${x(p[0])},${y(p[1])}`).join(" ")}"/>` : ""}
+    <polyline fill="none" stroke="#394c50" stroke-width="1.4" stroke-linejoin="round" points="${pts.filter(p => p[2] > 0.5).map(p => `${x(p[0])},${py(1000 / p[2])}`).join(" ")}"/>` : ""}
+    ${hrs.length ? `<polyline fill="none" stroke="#9c3542" stroke-width="2" stroke-linejoin="round" points="${pts.filter(p => p[1]).map(p => `${x(p[0])},${y(p[1])}`).join(" ")}"/>` : ""}
     <text x="${L}" y="${H - 6}" font-size="10" fill="#646f6d">start</text><text x="${W - R}" y="${H - 6}" font-size="10" text-anchor="end" fill="#646f6d">finish</text>
   </svg><div class="legend">${hrs.length ? '<span><i style="background:#9c3542"></i>Heart rate (bpm, left)</span>' : ""}${paces.length ? '<span><i style="background:#394c50"></i>Pace (right; higher is faster)</span>' : ""}</div></div>`;
 }
 function zonesHtml(r) {
-  let secs = r.zones, names;
+  const Z = hrZones();
+  let secs = r.zones && r.zones.length === Z.bounds.length ? r.zones : null, estimated = false;
   if (!secs && r.detail && r.detail.stream) {
-    const c = [0, 0, 0, 0, 0], s = r.detail.stream.filter(p => p[1]);
-    if (s.length > 5) { s.forEach(p => c[[130, 145, 160, 172].filter(b => p[1] >= b).length]++); secs = c.map(v => v / s.length * r.secs); }
+    const c = Z.bounds.map(() => 0), s = r.detail.stream.filter(p => p[1]), th = Z.bounds.slice(0, -1);
+    if (s.length > 5) { s.forEach(p => c[th.filter(b => p[1] > b).length]++); secs = c.map(v => v / s.length * r.secs); estimated = true; }
   }
   if (!secs || !secs.some(v => v > 0)) return "";
-  names = secs.length === 5 ? ZONE5 : secs.map((_, i) => `Z${i + 1}`);
-  const tot = secs.reduce((a, b) => a + b, 0);
-  const col = i => `var(--z${Math.min(5, Math.round(i * 4 / Math.max(1, secs.length - 1)) + 1)})`;
-  return `<h4>Time in heart-rate zones</h4>
+  const names = Z.names, tot = secs.reduce((a, b) => a + b, 0), col = i => zoneColor(i, secs.length);
+  const src = Z.own ? (estimated ? "Your intervals.icu zones, estimated from this run's heart-rate trace" : "From intervals.icu, using your zones") : "Generic zones until the next Update fetches yours from intervals.icu";
+  return `<h4>Time in heart-rate zones</h4><p style="font-size:12.5px;color:var(--muted);margin:-4px 0 8px">${src}${Z.own ? ` · ${Z.bounds.slice(0, -1).join(" / ")} bpm` : ""}</p>
     <div class="zones">${secs.map((z, i) => `<div style="width:${z / tot * 100}%;background:${col(i)}" title="${names[i]}"></div>`).join("")}</div>
     <div class="zone-list">${secs.map((z, i) => `<div><i style="background:${col(i)}"></i>${names[i]}<b>${fmtDur(z)} · ${Math.round(z / tot * 100)}%</b></div>`).join("")}</div>`;
 }
