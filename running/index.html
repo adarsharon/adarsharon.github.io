@@ -252,6 +252,8 @@ dialog.sheet h3 { font: 600 13px var(--sans); color: var(--green); margin: 18px 
 
 .zone-list { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
 
+
+.kv .sub { display: block; font-size: 12px; color: var(--muted); margin-top: 1px; white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -631,7 +633,9 @@ async function update() {
     } catch {}
     const zonesChanged = JSON.stringify(DATA.hrZones || null) !== oldZones;
     // normally only the last couple of weeks; everything again if the zones changed, so every run's zone times are refreshed
-    const oldest = s.lastSync && !zonesChanged ? new Date(new Date(s.lastSync).getTime() - 14 * DAY).toISOString().slice(0, 10) : "2010-01-01";
+    // runs saved before total (elapsed) time was kept get it from one full list request
+    const missingElapsed = Object.values(DATA.runs).some(r => r.src === "icu" && !("elapsed" in r));
+    const oldest = s.lastSync && !zonesChanged && !missingElapsed ? new Date(new Date(s.lastSync).getTime() - 14 * DAY).toISOString().slice(0, 10) : "2010-01-01";
     const newest = new Date(Date.now() + 2 * DAY).toISOString().slice(0, 10);
     const res = await fetch(`https://intervals.icu/api/v1/athlete/${encodeURIComponent(s.athleteId)}/activities?oldest=${oldest}&newest=${newest}`, { headers: icuHeaders() });
     if (res.status === 401 || res.status === 403) throw new Error("intervals.icu refused the API key or athlete ID. Check them in Settings.");
@@ -896,7 +900,7 @@ function openRun(id) {
     <h3>${esc(r.name)}</h3><div class="ctx">${ctx}</div>
     <div class="kv">
       <div><span>Distance</span><b>${(r.dist / 1000).toFixed(2)} km</b></div>
-      <div><span>Moving time</span><b>${fmtDur(r.secs)}</b></div>
+      <div><span>Moving time</span><b>${fmtDur(r.secs)}</b>${r.elapsed && r.elapsed - r.secs >= 30 ? `<small class="sub">of ${fmtDur(r.elapsed)} total · ${fmtDur(r.elapsed - r.secs)} stopped</small>` : ""}</div>
       <div><span>Pace</span><b>${fmtPace(r.pace)}</b></div>
       <div><span>Elevation gain</span><b>${Math.round(r.elev)} m</b></div>
       <div><span>Avg heart rate</span><b class="hr">${r.hrAvg ?? "–"}</b></div>
