@@ -257,7 +257,7 @@ dialog.sheet h3 { font: 600 13px var(--sans); color: var(--green); margin: 18px 
     <p id="lockHint">This page is private. Enter your password to open it.</p>
     <input type="text" name="username" value="running" autocomplete="username" hidden>
     <label class="field"><span id="lockLabel">Password</span><input type="password" id="lockPass" autocomplete="current-password" required></label>
-    <label class="check"><input type="checkbox" id="lockRemember" checked> Remember this device for <select id="lockDays"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option></select></label>
+    <label class="check"><input type="checkbox" id="lockRemember" checked> Remember this device for <select id="lockDays"><option value="7">7 days</option><option value="30">30 days</option><option value="90">90 days</option><option value="365" selected>1 year</option></select></label>
     <p class="error" id="lockError" role="alert"></p>
     <button class="primary" id="lockBtn" type="submit">Open</button>
   </form>
@@ -308,6 +308,7 @@ dialog.sheet h3 { font: 600 13px var(--sans); color: var(--green); margin: 18px 
       <label class="field"><span>Repeat</span><input id="setPass2" type="password" autocomplete="new-password"></label>
     </div>
     <small class="field" style="color:var(--muted);margin-top:-6px">Anyone can download the encrypted file and try passwords, so a short phrase of a few words is best.</small>
+    <label class="check" id="setDaysRow">Remember this device for <select id="setDays"><option value="7">7 days</option><option value="30">30 days</option><option value="90">90 days</option><option value="365" selected>1 year</option></select></label>
 
     <p class="error" id="setupError" role="alert"></p>
     <div class="dialog-actions">
@@ -833,7 +834,7 @@ $("setupForm").addEventListener("submit", async e => {
     DATA.settings = { ...(DATA.settings || {}), athleteId: athlete, apiKey, ghToken: token };
     if (p1) { SALT = crypto.getRandomValues(new Uint8Array(16)); ITER = KDF_ITER; KEY = await deriveKey(p1, SALT, ITER); }
     await save(firstSetup ? "Running page: first setup" : p1 ? "Running page: new password" : "Running page: settings");
-    if (p1) await remember(30);
+    if (p1) await remember(+$("setDays").value);
     const wasFirst = firstSetup; firstSetup = false; $("setupDlg").close();
     setStatus(wasFirst ? "Set up · press Update to fetch your runs from intervals.icu" : "Settings saved", "ok");
   } catch (ex) {
