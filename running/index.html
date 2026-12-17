@@ -432,7 +432,14 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
   del(k) { try { localStorage.removeItem(k); } catch {} },
 };
-const getJSON = async path => { try { const r = await fetch(`/${path}?t=${Date.now()}`, { cache: "no-store" }); return r.ok ? await r.json() : null; } catch { return null; } };
+// a flaky connection gets three tries; a real 404 (file doesn't exist) returns null right away
+async function getJSON(path) {
+  for (let i = 0; i < 3; i++) {
+    try { const r = await fetch(`/${path}?t=${Date.now()}`, { cache: "no-store" }); if (r.status === 404) return null; if (r.ok) return await r.json(); } catch {}
+    await new Promise(res => setTimeout(res, 700 * (i + 1)));
+  }
+  return null;
+}
 
 async function loadFiles() {
   const core = await getJSON(`${DIR}/core.json`), cache = store.get(LS_CACHE);
@@ -461,11 +468,20 @@ async function decryptAll() {
   SAVED = snapshotFiles();
 }
 
+let startupProblem = "";
 async function tryRemembered() {
   const r = store.get(LS_KEY);
   if (!r || !CORE || r.exp < Date.now() || r.keyId !== CORE.keyId) { if (r && (r.exp < Date.now() || (CORE && r.keyId !== CORE.keyId))) store.del(LS_KEY); return false; }
-  try { DEK_RAW = unb64(r.dek); DEK = await importDek(DEK_RAW); await decryptAll(); return true; }
-  catch { store.del(LS_KEY); DEK = DEK_RAW = null; return false; }
+  try { DEK_RAW = unb64(r.dek); DEK = await importDek(DEK_RAW); await open_(CORE, DEK); }
+  catch (e) { console.error("remembered key rejected", e); store.del(LS_KEY); DEK = DEK_RAW = null; return false; }   // only a wrong key forgets the device
+  try { await decryptAll(); return true; }
+  catch (e) { console.error("data load failed", e); startupProblem = "Your data couldn't be loaded (" + (e.message || e) + "). Reload the page; if it keeps happening, tell Claude this message."; DEK = DEK_RAW = null; return false; }
+}
+// the same password as typed, plus the usual accidental variants: outer spaces, phone curly quotes, ". " from a double space
+function passwordVariants(s) {
+  const straight = x => x.replace(/[\u2018\u2019\u201B\u2032]/g, "'").replace(/[\u201C\u201D\u2033]/g, '"').replace(/[\u2013\u2014]/g, "-");
+  const out = [s, s.trim(), straight(s), straight(s).trim(), s.normalize("NFC"), s.replace(/\. /g, "  ").trim()];
+  return out.filter((v, i) => v && out.indexOf(v) === i);
 }
 function remember(days) {
   if (!days || !CORE) { store.del(LS_KEY); return; }
@@ -473,30 +489,41 @@ function remember(days) {
 }
 
 /* ---------------- lock screen ---------------- */
-function showLock() { $("app").hidden = true; $("lock").hidden = false; $("lockPass").focus(); }
+function showLock() { $("app").hidden = true; $("lock").hidden = false; $("lockError").textContent = startupProblem; $("lockPass").focus(); }
 $("lockForm").addEventListener("submit", async e => {
   e.preventDefault();
   if (!CORE && !LEGACY_ENV) { $("lockError").textContent = "The data couldn't be loaded. Check your connection and reload."; return; }
-  const secret = $("lockPass").value;
+  const typed = $("lockPass").value;
   $("lockBtn").disabled = true; $("lockBtn").textContent = "Opening…"; $("lockError").textContent = "";
+  let stage = "password", secret = null;
   try {
-    if (CORE) {
-      DEK_RAW = await unwrap(CORE.wraps.pw, secret);
-      DEK = await importDek(DEK_RAW);
-      await decryptAll();
-    } else {
-      // old single file: its key came straight from the password
-      const k = await kek(secret, unb64(LEGACY_ENV.salt), LEGACY_ENV.iter);
-      const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(LEGACY_ENV.iv) }, k, unb64(LEGACY_ENV.ct));
-      DATA = JSON.parse(dec.decode(await gunzip(new Uint8Array(pt))));
+    // 1. the password: try what was typed, then its accidental variants
+    for (const s of passwordVariants(typed)) {
+      try {
+        if (CORE) { DEK_RAW = await unwrap(CORE.wraps.pw, s); DEK = await importDek(DEK_RAW); }
+        else {
+          const k = await kek(s, unb64(LEGACY_ENV.salt), LEGACY_ENV.iter);   // old single file: its key came straight from the password
+          const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(LEGACY_ENV.iv) }, k, unb64(LEGACY_ENV.ct));
+          DATA = JSON.parse(dec.decode(await gunzip(new Uint8Array(pt))));
+        }
+        secret = s; break;
+      } catch {}
     }
+    if (secret === null) throw new Error("wrong");
+    // 2. the data files
+    stage = "data"; if (CORE) await decryptAll();
+    // 3. the page itself
+    stage = "page";
     const days = $("lockRemember").checked ? +$("lockDays").value : 0;
     $("lockPass").value = "";
+    if (CORE) remember(days);
     openApp();
-    if (!CORE) upgrade(secret, days); else remember(days);
-  } catch {
-    DEK = DEK_RAW = null;
-    $("lockError").textContent = "Wrong password.";
+    if (!CORE) upgrade(secret, days);
+  } catch (e) {
+    console.error("unlock failed at stage", stage, e);
+    if (stage === "password") { DEK = DEK_RAW = null; $("lockError").textContent = "Wrong password."; }
+    else if (stage === "data") { DEK = DEK_RAW = null; $("lockError").textContent = "Your password is right, but your data couldn't be loaded (" + (e.message || e) + "). Reload the page; if it keeps happening, tell Claude this message."; }
+    else { $("app").hidden = true; $("lock").hidden = false; $("lockError").textContent = "Your password is right, but the page hit an error while drawing (" + (e.message || e) + "). Tell Claude this message."; }
   } finally { $("lockBtn").disabled = false; $("lockBtn").textContent = "Open"; }
 });
 
@@ -1036,7 +1063,10 @@ function openApp() {
 
 (async function start() {
   const ok = await loadFiles();
-  if (ok && CORE && await tryRemembered()) openApp(); else showLock();
+  if (ok && CORE && await tryRemembered()) {
+    try { openApp(); }
+    catch (e) { console.error(e); startupProblem = "The page hit an error while drawing (" + (e.message || e) + "). Tell Claude this message."; showLock(); }
+  } else showLock();
 })();
 </script>
 </body>
