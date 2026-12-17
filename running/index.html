@@ -379,6 +379,8 @@ dialog.sheet h3 { font: 600 13px var(--sans); color: var(--green); margin: 18px 
 
 const REPO = "adarsharon/adarsharon.github.io", BRANCH = "main", DIR = "running/data", LEGACY = "running/data.json";
 const KDF_ITER = 600000;
+const STOP_SPEED = 1000 / 720;   // slower than 12:00 /km counts as stopped (lights, crossings)
+const DETAIL_V = 2;              // bump to re-fetch run details after a change in how they're computed
 const LS_KEY = "running:key", LS_CACHE = "running:cache";
 const $ = id => document.getElementById(id);
 const DAY = 86400000;
@@ -562,7 +564,7 @@ function fromIcu(a, old) {
   const cad = a.average_cadence ? (a.average_cadence < 120 ? a.average_cadence * 2 : a.average_cadence) : null;
   return {
     ...(old || {}), id: String(a.id), start: (a.start_date_local || "").slice(0, 19), name: a.name || "Run", type: a.type,
-    dist: a.distance || 0, secs: a.moving_time || a.elapsed_time || 0, elev: a.total_elevation_gain || 0,
+    dist: a.distance || 0, secs: a.moving_time || a.elapsed_time || 0, elapsed: a.elapsed_time || null, elev: a.total_elevation_gain || 0,
     hrAvg: a.average_heartrate ? Math.round(a.average_heartrate) : null, hrMax: a.max_heartrate ? Math.round(a.max_heartrate) : null,
     cad: cad ? Math.round(cad) : null, load: a.icu_training_load != null ? Math.round(a.icu_training_load) : null,
     cal: a.calories || null, zones: Array.isArray(a.icu_hr_zone_times) && a.icu_hr_zone_times.some(x => x > 0) ? a.icu_hr_zone_times : null,
@@ -574,15 +576,18 @@ function streamsToDetail(streams) {
   const time = get("time"), dist = get("distance"), hr = get("heartrate"), alt = get("altitude") || get("fixed_altitude");
   if (!time || !dist || !time.length) return null;
   const n = time.length, splits = [];
-  let segStart = 0, nextKm = 1000, up = 0;
+  let segStart = 0, nextKm = 1000, up = 0, moving = 0;
   const close = (end, m) => {
     let hs = 0, hc = 0, hm = 0;
     if (hr) for (let i = segStart; i <= end; i++) if (hr[i]) { hs += hr[i]; hc++; hm = Math.max(hm, hr[i]); }
-    splits.push([Math.round(m), time[end] - time[segStart], hc ? Math.round(hs / hc) : null, hm || null, Math.round(up)]);
-    segStart = end; up = 0;
+    // split time = moving time only, so stopping at a light doesn't slow the split
+    splits.push([Math.round(m), moving || (time[end] - time[segStart]), hc ? Math.round(hs / hc) : null, hm || null, Math.round(up)]);
+    segStart = end; up = 0; moving = 0;
   };
   for (let i = 1; i < n; i++) {
     if (alt && alt[i] != null && alt[i - 1] != null && alt[i] > alt[i - 1]) up += alt[i] - alt[i - 1];
+    const dt = time[i] - time[i - 1];
+    if (dt > 0 && (dist[i] - dist[i - 1]) / dt >= STOP_SPEED) moving += dt;
     if (dist[i] >= nextKm) { close(i, 1000); nextKm += 1000; }
   }
   const rest = dist[n - 1] - (nextKm - 1000);
@@ -593,7 +598,7 @@ function streamsToDetail(streams) {
     const j = Math.max(0, i - 15), dt = time[i] - time[j], dd = dist[i] - dist[j];
     pts.push([+(k / N).toFixed(3), hr ? hr[i] || null : null, dt > 0 ? +(dd / dt).toFixed(3) : null]);
   }
-  return { splits, stream: pts };
+  return { v: DETAIL_V, splits, stream: pts };
 }
 async function fetchDetail(r) {
   const base = "https://intervals.icu/api/v1/activity/" + encodeURIComponent(r.id), detail = {};
@@ -605,7 +610,7 @@ async function fetchDetail(r) {
       if (iv.length > 1) detail.intervals = iv.map((x, i) => ({ label: x.label || ({ WORK: "Work", RECOVERY: "Recovery", WARMUP: "Warm-up", COOLDOWN: "Cool-down", REST: "Rest" }[x.type] || `Interval ${i + 1}`), m: Math.round(x.distance), secs: x.moving_time || x.elapsed_time, hr: x.average_heartrate ? Math.round(x.average_heartrate) : null, hrMax: x.max_heartrate ? Math.round(x.max_heartrate) : null }));
     }
   } catch {}
-  return Object.keys(detail).length ? detail : null;
+  return Object.keys(detail).length ? { v: DETAIL_V, ...detail } : null;
 }
 async function update() {
   const s = DATA.settings || {};
@@ -634,7 +639,8 @@ async function update() {
     const list = (await res.json()).filter(a => isRun(a.type) && a.distance > 0);
     let added = 0;
     for (const a of list) { const id = String(a.id); if (!DATA.runs[id]) added++; DATA.runs[id] = fromIcu(a, DATA.runs[id]); }
-    const need = Object.values(DATA.runs).filter(r => r.src === "icu" && !r.detail && (r.detailTries || 0) < 3).sort((a, b) => b.start.localeCompare(a.start));
+    // runs without details, plus runs whose details were computed by an older version of this page
+    const need = Object.values(DATA.runs).filter(r => r.src === "icu" && (r.detail ? r.detail.v !== DETAIL_V && (r.detailTries || 0) < 5 : (r.detailTries || 0) < 3)).sort((a, b) => b.start.localeCompare(a.start));
     let done = 0;
     const worker = async () => { while (need.length) { const r = need.shift(); const d = await fetchDetail(r); r.detailTries = (r.detailTries || 0) + 1; if (d) r.detail = d; done++; setStatus(`Fetching run details… ${done}`); } };
     await Promise.all([worker(), worker(), worker()]);
@@ -824,21 +830,29 @@ function renderHistory() {
 function hrChart(stream, hrMax) {
   const pts = stream.filter(p => p[1] || p[2]);
   if (pts.length < 5) return "";
-  const hrs = pts.map(p => p[1]).filter(Boolean), sp = pts.map(p => p[2]).filter(v => v > 0.5);
+  const moving = p => p[2] >= STOP_SPEED;   // stops (lights) leave a gap instead of dragging the pace line down
+  const hrs = pts.map(p => p[1]).filter(Boolean), sp = pts.filter(moving).map(p => p[2]);
   const W = 540, H = 190, L = 34, R = 44, T = 10, B = 24;
   const lo = hrs.length ? Math.min(100, Math.min(...hrs) - 5) : 100, hi = hrs.length ? Math.max(190, (hrMax || Math.max(...hrs)) + 5) : 190;
   const x = t => L + t * (W - L - R), y = v => T + (hi - v) / (hi - lo) * (H - T - B);
-  const paces = sp.map(v => 1000 / v), pmin = paces.length ? Math.min(...paces) - 10 : 0, pmax = paces.length ? Math.max(...paces) + 10 : 1;
-  const py = p => T + (p - pmin) / (pmax - pmin) * (H - T - B);
+  // pace axis from the 2nd to the 98th percentile, so a couple of odd points can't squash the line
+  const paces = sp.map(v => 1000 / v), sorted = paces.slice().sort((a, b) => a - b), q = f => sorted[Math.min(sorted.length - 1, Math.max(0, Math.round(f * (sorted.length - 1))))];
+  // bottom of the axis: the slowest 2% of points, but never more than 90 s/km slower than the run's median pace
+  const pmin = paces.length ? q(0.02) - 8 : 0, pmax = paces.length ? Math.max(Math.min(q(0.98), q(0.5) + 90) + 8, q(0.02) + 30) : 1;
+  const py = p => T + Math.min(1, Math.max(0, (p - pmin) / (pmax - pmin))) * (H - T - B);
+  const segs = []; let seg = [];
+  const shown = p => moving(p) && 1000 / p[2] <= pmax + 20;   // also drop the slowing-down/speeding-up points around a stop
+  for (const p of pts) { if (shown(p)) seg.push(`${x(p[0])},${py(1000 / p[2])}`); else if (seg.length) { segs.push(seg); seg = []; } }
+  if (seg.length) segs.push(seg);
   const Z = hrZones(), zb = Z.bounds.map((b, i) => [i ? Z.bounds[i - 1] : lo, i === Z.bounds.length - 1 ? hi : b, zoneColor(i, Z.bounds.length)]).filter(([a, b]) => b > lo && a < hi).map(([a, b, c]) => [Math.max(a, lo), Math.min(b, hi), c]);
   return `<h4>Heart rate and pace</h4><div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Heart rate and pace over the run">
     ${hrs.length ? zb.map(([a, b, c]) => `<rect x="${L}" y="${y(b)}" width="${W - L - R}" height="${y(a) - y(b)}" fill="${c}" opacity=".25"/>`).join("") : ""}
     ${hrs.length ? [120, 140, 160, 180].filter(v => v < hi && v > lo).map(v => `<text x="${L - 6}" y="${y(v) + 4}" font-size="10" text-anchor="end" fill="#646f6d">${v}</text>`).join("") : ""}
-    ${paces.length ? `<text x="${W - R + 6}" y="${T + 9}" font-size="10" fill="#646f6d">${fmtPace(pmin + 10).replace(" /km", "")}</text><text x="${W - R + 6}" y="${H - B}" font-size="10" fill="#646f6d">${fmtPace(pmax - 10).replace(" /km", "")}</text>
-    <polyline fill="none" stroke="#394c50" stroke-width="1.4" stroke-linejoin="round" points="${pts.filter(p => p[2] > 0.5).map(p => `${x(p[0])},${py(1000 / p[2])}`).join(" ")}"/>` : ""}
+    ${paces.length ? `<text x="${W - R + 6}" y="${T + 9}" font-size="10" fill="#646f6d">${fmtPace(pmin + 8).replace(" /km", "")}</text><text x="${W - R + 6}" y="${H - B}" font-size="10" fill="#646f6d">${fmtPace(pmax - 8).replace(" /km", "")}</text>
+    ${segs.map(s => s.length > 1 ? `<polyline class="pace" fill="none" stroke="#394c50" stroke-width="1.4" stroke-linejoin="round" points="${s.join(" ")}"/>` : `<circle class="pace" cx="${s[0].split(",")[0]}" cy="${s[0].split(",")[1]}" r="1.2" fill="#394c50"/>`).join("")}` : ""}
     ${hrs.length ? `<polyline fill="none" stroke="#9c3542" stroke-width="2" stroke-linejoin="round" points="${pts.filter(p => p[1]).map(p => `${x(p[0])},${y(p[1])}`).join(" ")}"/>` : ""}
     <text x="${L}" y="${H - 6}" font-size="10" fill="#646f6d">start</text><text x="${W - R}" y="${H - 6}" font-size="10" text-anchor="end" fill="#646f6d">finish</text>
-  </svg><div class="legend">${hrs.length ? '<span><i style="background:#9c3542"></i>Heart rate (bpm, left)</span>' : ""}${paces.length ? '<span><i style="background:#394c50"></i>Pace (right; higher is faster)</span>' : ""}</div></div>`;
+  </svg><div class="legend">${hrs.length ? '<span><i style="background:#9c3542"></i>Heart rate (bpm, left)</span>' : ""}${paces.length ? '<span><i style="background:#394c50"></i>Pace (right; higher is faster; gaps are stops)</span>' : ""}</div></div>`;
 }
 function zonesHtml(r) {
   const Z = hrZones();
