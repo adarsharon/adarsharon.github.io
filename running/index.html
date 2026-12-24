@@ -560,7 +560,7 @@ async function commitFiles(files, removals, message) {
   }
 }
 // save whatever changed since the last save; `force` lists paths to write even if unchanged
-async function save(message, { force = [], removals = [] } = {}) {
+async function save(message, { force = [], removals = [], newPassword = false } = {}) {
   if (!DATA.settings || !DATA.settings.ghToken) throw new Error("Add your GitHub token in Settings to save.");
   const plain = plainFiles(), now = new Date().toISOString();
   const changed = Object.keys(plain).filter(p => force.includes(p) || SAVED[p] !== JSON.stringify(plain[p]));
@@ -576,6 +576,11 @@ async function save(message, { force = [], removals = [] } = {}) {
     out[p] = newYears[y] = { v: 2, year: y, updated: now, ...(await seal(plain[p], DEK)) };
   }
   for (const p of gone) delete newYears[+p.match(/(\d{4})\.json$/)[1]];
+  if (!newPassword) {      // keep the password now in the repo: it may have been changed since this tab was opened
+    const r = await gh(`/contents/${corePath}?ref=${BRANCH}&t=${Date.now()}`);
+    if (r.ok) { const cur = JSON.parse(dec.decode(unb64((await r.json()).content.replace(/\n/g, "")))); if (cur.keyId === CORE.keyId && cur.wraps) CORE.wraps = cur.wraps; }
+    else if (r.status !== 404) throw new Error(`Couldn't read the repository (${r.status}).`);
+  }
   const newCore = { ...CORE, v: 2, updated: now, years, ...(await seal(plain[corePath], DEK)) };
   out[corePath] = newCore;
   await commitFiles(out, gone.concat(removals), message);
@@ -985,7 +990,7 @@ $("setupForm").addEventListener("submit", async e => {
   try {
     DATA.settings = { ...(DATA.settings || {}), athleteId: athlete, apiKey, ghToken: token };
     if (p1) CORE.wraps = { ...CORE.wraps, pw: await wrap(DEK_RAW, p1) };   // only the small core file changes
-    const saved = await save(p1 ? "Running page: new password" : "Running page: settings", { force: p1 ? [`${DIR}/core.json`] : [] });
+    const saved = await save(p1 ? "Running page: new password" : "Running page: settings", { force: p1 ? [`${DIR}/core.json`] : [], newPassword: !!p1 });
     $("setupDlg").close();
     setStatus(saved || p1 ? (p1 ? "New password saved" : "Settings saved") : "No changes", "ok");
   } catch (ex) {
