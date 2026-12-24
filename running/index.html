@@ -203,23 +203,20 @@ td .tm { font-size: 11px; font-weight: 600; color: var(--green); background: var
 
 /* ---- added for the live page ---- */
 [hidden] { display: none !important; }
-.icon-btn { width: 38px; height: 38px; border: 1px solid rgba(255,254,250,.35); background: transparent; color: var(--white); cursor: pointer; display: grid; place-items: center; flex: none; }
-.icon-btn svg { width: 17px; height: 17px; }
-.icon-btn:hover, .menu-btn:hover { border-color: var(--white); }
+.lock-btn { flex: none; padding: 8px 14px; border: 1px solid #81918e; background: none; color: var(--white); font: 500 14px var(--sans); cursor: pointer; }
+.lock-btn:hover, .menu-btn:hover { border-color: var(--white); }
 .update-btn:disabled { opacity: .7; cursor: progress; }
 .updated.err { color: #f1b9a6; }
 .updated.ok { color: #cfe3d9; }
 .side-add { margin: 6px 10px 0; padding: 7px 10px; width: calc(100% - 20px); border: 1px dashed var(--line-dark); background: transparent; color: var(--green); font-weight: 600; font-size: 13px; cursor: pointer; text-align: left; }
+.side-settings { display: flex; align-items: center; gap: 8px; margin: 26px 10px 0; padding: 6px 0; border: 0; background: none; color: var(--muted); font: 600 13px var(--sans); cursor: pointer; }
+.side-settings svg { width: 16px; height: 16px; }
+.side-settings:hover { color: var(--ink); }
 .side-add:hover { border-color: var(--green); background: rgba(255,255,255,.5); }
 .head-actions { margin-top: 12px; display: flex; gap: 10px; }
 .text-btn { border: 0; background: none; padding: 0; color: var(--green); font-weight: 600; font-size: 13px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .empty-note { color: var(--muted); padding: 14px 0; }
 
-/* lock screen */
-.lock { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: var(--paper); }
-.lock-card { width: min(400px, 100%); background: var(--white); border: 1px solid var(--line-dark); border-top: 4px solid var(--ink); padding: 30px 30px 26px; }
-.lock-card h1 { font: 400 40px/1 var(--serif); margin: 0 0 6px; }
-.lock-card p { color: var(--muted); margin: 0 0 20px; font-size: 14px; }
 .field { display: block; margin-bottom: 14px; }
 .field span { display: block; font-size: 12.5px; font-weight: 600; color: var(--ink2); margin-bottom: 5px; }
 .field input { width: 100%; padding: 10px 11px; border: 1px solid var(--line-dark); background: var(--white); font: 400 15px var(--sans); color: var(--ink); }
@@ -234,6 +231,8 @@ td .tm { font-size: 11px; font-weight: 600; color: var(--green); background: var
 /* dialogs */
 dialog.sheet { border: 1px solid var(--line-dark); border-top: 4px solid var(--ink); padding: 26px 28px 24px; width: min(520px, calc(100% - 24px)); background: var(--white); color: var(--ink); max-height: calc(100vh - 40px); overflow-y: auto; }
 dialog.sheet::backdrop { background: rgba(37,52,56,.35); }
+dialog.sheet .x { position: sticky; top: -16px; float: right; z-index: 1; width: 44px; height: 44px; margin: -16px -18px 0 8px; padding: 0; border: 0; background: var(--white); color: var(--ink); font: 400 30px/1 var(--sans); cursor: pointer; }
+dialog.sheet .x:hover { background: var(--paper); }
 dialog.sheet h2 { font: 400 30px/1.1 var(--serif); margin: 0 0 6px; }
 dialog.sheet > p { color: var(--muted); font-size: 14px; margin: 0 0 18px; }
 dialog.sheet h3 { font: 600 13px var(--sans); color: var(--green); margin: 18px 0 10px; padding-top: 14px; border-top: 1px solid var(--line); }
@@ -251,29 +250,17 @@ dialog.sheet h3 { font: 600 13px var(--sans); color: var(--green); margin: 18px 
 @media (max-width: 760px) {
   .row2 { grid-template-columns: 1fr; gap: 0; }
   dialog.sheet { padding: 20px 16px; }
-  .icon-btn { width: 34px; height: 34px; }
 }
 
 .zone-list { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
 
 
 .kv .sub { display: block; font-size: 12px; color: var(--muted); margin-top: 1px; white-space: nowrap; }
-@media (max-width: 385px) { .topbar { gap: 6px; padding: 0 8px; } .here { margin-left: 0; } .update-btn .word { display: none; } .topbar .update-btn { gap: 0; } }
+@media (max-width: 415px) { .update-btn .word { display: none; } .topbar .update-btn { gap: 0; } }
+@media (max-width: 345px) { .topbar { gap: 4px; padding: 0 6px; } .here { margin-left: 0; } .lock-btn { padding: 8px 9px; } }
 </style>
 </head>
 <body>
-<div id="lock" class="lock" hidden>
-  <form class="lock-card" id="lockForm" autocomplete="on">
-    <h1>Running</h1>
-    <p id="lockHint">This page is private. Enter your password to open it.</p>
-    <input type="text" name="username" value="running" autocomplete="username" hidden>
-    <label class="field"><span id="lockLabel">Password</span><input type="password" id="lockPass" autocomplete="current-password" required></label>
-    <label class="check"><input type="checkbox" id="lockRemember" checked> Remember this device for <select id="lockDays"><option value="7">7 days</option><option value="30">30 days</option><option value="90">90 days</option><option value="365" selected>1 year</option></select></label>
-    <p class="error" id="lockError" role="alert"></p>
-    <button class="primary" id="lockBtn" type="submit">Open</button>
-  </form>
-</div>
-
 <div id="app" hidden>
 <header class="topbar">
   <button class="menu-btn" id="menuBtn" aria-label="Show or hide the menu" aria-expanded="true" aria-controls="side"><span></span></button>
@@ -281,13 +268,14 @@ dialog.sheet h3 { font: 600 13px var(--sans); color: var(--green); margin: 18px 
   <div class="spacer"></div>
   <span class="updated" id="updated" aria-live="polite"></span>
   <button class="update-btn" id="updateBtn" aria-label="Update"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2.5v3h-3"/></svg><span class="word">Update</span></button>
-  <button class="icon-btn" id="settingsBtn" aria-label="Settings"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="10" r="2.6"/><path d="M10 2.5v2.2M10 15.3v2.2M17.5 10h-2.2M4.7 10H2.5M15.3 4.7l-1.6 1.6M6.3 13.7l-1.6 1.6M15.3 15.3l-1.6-1.6M6.3 6.3L4.7 4.7"/></svg></button>
+  <button class="lock-btn" id="lockBtn">Lock</button>
 </header>
 <div class="layout" id="layout">
   <nav class="side" id="side" aria-label="Races and archive"><div class="side-inner">
     <h2>Races</h2><ul class="tabs" id="raceTabs"></ul>
     <button class="side-add" id="addRaceBtn">+ New race</button>
     <h2 style="margin-top:26px">Archive</h2><ul class="tabs" id="archiveTabs"></ul>
+    <button class="side-settings" id="settingsBtn"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="10" r="2.6"/><path d="M10 2.5v2.2M10 15.3v2.2M17.5 10h-2.2M4.7 10H2.5M15.3 4.7l-1.6 1.6M6.3 13.7l-1.6 1.6M15.3 15.3l-1.6-1.6M6.3 6.3L4.7 4.7"/></svg>Settings</button>
   </div></nav>
   <main class="main" id="main"></main>
 </div>
@@ -298,19 +286,19 @@ dialog.sheet h3 { font: 600 13px var(--sans); color: var(--green); margin: 18px 
 <!-- first visit: choose a password and connect the accounts -->
 <dialog class="sheet" id="setupDlg">
   <form method="dialog" id="setupForm">
+    <button type="button" class="x" aria-label="Close" title="Close">×</button>
     <h2 id="setupTitle">Settings</h2>
     <p id="setupIntro">Your API key is stored inside the encrypted data, so it only works after your password unlocks it.</p>
 
     <h3>intervals.icu</h3>
     <div class="how" id="icuHow">In intervals.icu, open <b>Settings</b> and scroll to <b>Developer Settings</b>. Your athlete ID and an API key are there (click <b>Generate</b> if there is no key yet).</div>
     <div class="row2">
-      <label class="field"><span>Athlete ID</span><input id="setAthlete" placeholder="i123456" autocomplete="off" spellcheck="false"></label>
+      <label class="field"><span>Athlete ID</span><input id="setAthlete" autofocus placeholder="i123456" autocomplete="off" spellcheck="false"></label>
       <label class="field"><span>API key</span><input id="setApiKey" type="password" autocomplete="off" spellcheck="false"></label>
     </div>
 
     <p class="error" id="setupError" role="alert"></p>
     <div class="dialog-actions">
-      <button type="button" class="ghost danger" id="lockNowBtn">Lock this device</button>
       <span style="flex:1"></span>
       <button type="button" class="ghost" id="setupCancel">Cancel</button>
       <button type="submit" class="primary" id="setupSave">Save</button>
@@ -320,9 +308,10 @@ dialog.sheet h3 { font: 600 13px var(--sans); color: var(--green); margin: 18px 
 
 <dialog class="sheet" id="raceDlg">
   <form method="dialog" id="raceForm">
+    <button type="button" class="x" aria-label="Close" title="Close">×</button>
     <h2 id="raceTitle">New race</h2>
     <p>Its training calendar starts on the training start date and ends on race day. After race day it moves to the archive.</p>
-    <label class="field"><span>Name</span><input id="raceName" required placeholder="LA Marathon"></label>
+    <label class="field"><span>Name</span><input id="raceName" autofocus required placeholder="LA Marathon"></label>
     <div class="row2">
       <label class="field"><span>Distance</span><input id="raceDist" required placeholder="Marathon"></label>
       <label class="field"><span>Finish time (after the race)</span><input id="raceResult" placeholder="3:45:00"></label>
@@ -343,9 +332,10 @@ dialog.sheet h3 { font: 600 13px var(--sans); color: var(--green); margin: 18px 
 
 <dialog class="sheet" id="histDlg">
   <form method="dialog" id="histForm">
+    <button type="button" class="x" aria-label="Close" title="Close">×</button>
     <h2>Add a race result</h2>
     <p>For races from before training was tracked, or any other race.</p>
-    <label class="field"><span>Race</span><input id="histName" required placeholder="Tel Aviv Night Run"></label>
+    <label class="field"><span>Race</span><input id="histName" autofocus required placeholder="Tel Aviv Night Run"></label>
     <div class="row2">
       <label class="field"><span>Date</span><input id="histDate" type="date" required></label>
       <label class="field"><span>Distance (km)</span><input id="histKm" type="number" step="0.01" min="0.1" required placeholder="10"></label>
@@ -363,7 +353,7 @@ dialog.sheet h3 { font: 600 13px var(--sans); color: var(--green); margin: 18px 
 </dialog>
 
 
-<script src="/tools/site-lock.js?v=2"></script>
+<script src="/tools/site-lock.js?v=3"></script>
 <script>
 "use strict";
 /* adarsharon.com/running — private running log.
@@ -373,11 +363,10 @@ dialog.sheet h3 { font: 600 13px var(--sans); color: var(--green); margin: 18px 
      running/data/YYYY.json   that year's runs
    Every file is AES-256-GCM encrypted with the same random data key, which the password unlocks (PBKDF2-SHA256). Saves go to GitHub as one commit, touching only the files that changed. */
 
-const REPO = "adarsharon/adarsharon.github.io", BRANCH = "main", DIR = "running/data", LEGACY = "running/data.json";
-const KDF_ITER = 600000;
+const REPO = "adarsharon/adarsharon.github.io", BRANCH = "main", DIR = "running/data";
 const STOP_SPEED = 1000 / 720;   // slower than 12:00 /km counts as stopped (lights, crossings)
 const DETAIL_V = 2;              // bump to re-fetch run details after a change in how they're computed
-const LS_KEY = "running:key", LS_CACHE = "running:cache";
+const LS_CACHE = "running:cache";
 const $ = id => document.getElementById(id);
 const DAY = 86400000;
 const TODAY = new Date(); TODAY.setHours(0, 0, 0, 0);
@@ -387,10 +376,6 @@ const enc = new TextEncoder(), dec = new TextDecoder();
 const b64 = buf => { let s = ""; const a = new Uint8Array(buf); for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000)); return btoa(s); };
 const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const rnd = n => crypto.getRandomValues(new Uint8Array(n));
-async function kek(secret, salt, iter) {
-  const base = await crypto.subtle.importKey("raw", enc.encode(secret), "PBKDF2", false, ["deriveKey"]);
-  return crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: iter, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"]);
-}
 const importDek = raw => crypto.subtle.importKey("raw", raw, { name: "AES-GCM" }, true, ["encrypt", "decrypt"]);
 async function gzip(bytes) { return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer()); }
 async function gunzip(bytes) { return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()); }
@@ -403,20 +388,10 @@ async function open_(box, key) {
   const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(box.iv) }, key, unb64(box.ct));
   return JSON.parse(dec.decode(await gunzip(new Uint8Array(pt))));
 }
-async function wrap(dekRaw, secret) {
-  const salt = rnd(16), k = await kek(secret, salt, KDF_ITER), iv = rnd(12);
-  return { salt: b64(salt), iter: KDF_ITER, iv: b64(iv), key: b64(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, k, dekRaw)) };
-}
-async function unwrap(w, secret) {
-  const k = await kek(secret, unb64(w.salt), w.iter);
-  return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(w.iv) }, k, unb64(w.key)));
-}
-
 /* ---------------- state ---------------- */
 let CORE = null;          // core.json as stored (plaintext header + wraps + sealed box)
 let YEARS = {};           // year -> stored year file
-let LEGACY_ENV = null;    // old single-file data.json, until upgraded
-let DEK = null, DEK_RAW = null;
+let DEK = null;
 let DATA = null;          // { settings, races, history, hrZones, runs: {id: run} }
 let SAVED = {};           // path -> JSON of the plaintext last saved/loaded, to save only what changed
 let runs = [], byDay = {}, races = [], views = [], current = null, month = new Date(TODAY.getFullYear(), TODAY.getMonth(), 1);
@@ -444,10 +419,7 @@ async function loadFiles() {
     const missing = (CORE.years || []).filter(y => !YEARS[y]);
     const got = await Promise.all(missing.map(y => getJSON(`${DIR}/${y}.json`)));
     missing.forEach((y, i) => { if (got[i]) YEARS[y] = got[i]; });
-    return true;
   }
-  LEGACY_ENV = await getJSON(LEGACY);
-  return !!LEGACY_ENV;
 }
 
 async function decryptAll() {
@@ -461,66 +433,6 @@ async function decryptAll() {
   DATA = { ...core, runs: runsAll };
   SAVED = snapshotFiles();
 }
-
-let startupProblem = "";
-async function tryRemembered() {
-  const r = store.get(LS_KEY);
-  if (!r || !CORE || r.exp < Date.now() || r.keyId !== CORE.keyId) { if (r && (r.exp < Date.now() || (CORE && r.keyId !== CORE.keyId))) store.del(LS_KEY); return false; }
-  try { DEK_RAW = unb64(r.dek); DEK = await importDek(DEK_RAW); await open_(CORE, DEK); }
-  catch (e) { console.error("remembered key rejected", e); store.del(LS_KEY); DEK = DEK_RAW = null; return false; }   // only a wrong key forgets the device
-  try { await decryptAll(); return true; }
-  catch (e) { console.error("data load failed", e); startupProblem = "Your data couldn't be loaded (" + (e.message || e) + "). Reload the page; if it keeps happening, tell Claude this message."; DEK = DEK_RAW = null; return false; }
-}
-// the same password as typed, plus the usual accidental variants: outer spaces, phone curly quotes, ". " from a double space
-function passwordVariants(s) {
-  const straight = x => x.replace(/[\u2018\u2019\u201B\u2032]/g, "'").replace(/[\u201C\u201D\u2033]/g, '"').replace(/[\u2013\u2014]/g, "-");
-  const out = [s, s.trim(), straight(s), straight(s).trim(), s.normalize("NFC"), s.replace(/\. /g, "  ").trim()];
-  return out.filter((v, i) => v && out.indexOf(v) === i);
-}
-function remember(days) {
-  if (!days || !CORE) { store.del(LS_KEY); return; }
-  store.set(LS_KEY, { dek: b64(DEK_RAW), keyId: CORE.keyId, exp: Date.now() + days * DAY });
-}
-
-/* ---------------- lock screen ---------------- */
-function showLock() { $("app").hidden = true; $("lock").hidden = false; $("lockError").textContent = startupProblem; $("lockPass").focus(); }
-$("lockForm").addEventListener("submit", async e => {
-  e.preventDefault();
-  if (!CORE && !LEGACY_ENV) { $("lockError").textContent = "The data couldn't be loaded. Check your connection and reload."; return; }
-  const typed = $("lockPass").value;
-  $("lockBtn").disabled = true; $("lockBtn").textContent = "Opening…"; $("lockError").textContent = "";
-  let stage = "password", secret = null;
-  try {
-    // 1. the password: try what was typed, then its accidental variants
-    for (const s of passwordVariants(typed)) {
-      try {
-        if (CORE) { DEK_RAW = await unwrap(CORE.wraps.pw, s); DEK = await importDek(DEK_RAW); }
-        else {
-          const k = await kek(s, unb64(LEGACY_ENV.salt), LEGACY_ENV.iter);   // old single file: its key came straight from the password
-          const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(LEGACY_ENV.iv) }, k, unb64(LEGACY_ENV.ct));
-          DATA = JSON.parse(dec.decode(await gunzip(new Uint8Array(pt))));
-        }
-        secret = s; break;
-      } catch {}
-    }
-    if (secret === null) throw new Error("wrong");
-    // 2. the data files
-    stage = "data"; if (CORE) await decryptAll();
-    // 3. the page itself
-    stage = "page";
-    const days = $("lockRemember").checked ? +$("lockDays").value : 0;
-    $("lockPass").value = "";
-    if (CORE) remember(days);
-    openApp();
-    if (CORE) following = takeToken(secret);
-    if (!CORE) upgrade(secret, days);
-  } catch (e) {
-    console.error("unlock failed at stage", stage, e);
-    if (stage === "password") { DEK = DEK_RAW = null; $("lockError").textContent = "Wrong password."; }
-    else if (stage === "data") { DEK = DEK_RAW = null; $("lockError").textContent = "Your password is right, but your data couldn't be loaded (" + (e.message || e) + "). Reload the page; if it keeps happening, tell Claude this message."; }
-    else { $("app").hidden = true; $("lock").hidden = false; $("lockError").textContent = "Your password is right, but the page hit an error while drawing (" + (e.message || e) + "). Tell Claude this message."; }
-  } finally { $("lockBtn").disabled = false; $("lockBtn").textContent = "Open"; }
-});
 
 /* ---------------- files and saving ---------------- */
 const yearOf = r => (r.start || "").slice(0, 4);
@@ -586,11 +498,11 @@ async function save(message, { force = [], removals = [] } = {}) {
 
 /* ---------------- GitHub token: set on /pages, shared by all private pages ---------------- */
 let following = Promise.resolve();
-async function takeToken(secret) {
+async function takeToken(raw) {
   try {
     const file = await getJSON("shared/settings.json"), s = DATA.settings;
     if (!file || (s.tokenFrom && file.updated <= s.tokenFrom)) return;      // nothing newer than what we have
-    const token = await SiteLock.token(file, secret);
+    const token = await SiteLock.token(file, raw);
     if (!token || token === s.ghToken) return;
     const before = { ...s };
     Object.assign(s, { ghToken: token, tokenFrom: file.updated });
@@ -972,18 +884,6 @@ function closeRun() { $("panel").classList.remove("on"); $("scrim").classList.re
 $("scrim").onclick = closeRun;
 addEventListener("keydown", e => { if (e.key === "Escape" && $("panel").classList.contains("on")) closeRun(); });
 
-/* ---------------- one-time upgrade from the single data.json (runs by itself after unlocking) ---------------- */
-async function upgrade(password, days) {
-  setStatus("Splitting your data into one file per year…");
-  try {
-    DEK_RAW = rnd(32); DEK = await importDek(DEK_RAW);
-    CORE = { v: 2, keyId: b64(rnd(9)), wraps: { pw: await wrap(DEK_RAW, password) }, years: [] };
-    YEARS = {}; SAVED = {};
-    await save("Running data: split into one file per year", { removals: [LEGACY] });
-    LEGACY_ENV = null; remember(days); setStatus("Data now stored as one file per year", "ok");
-  } catch (ex) { CORE = null; DEK = DEK_RAW = null; setStatus((ex.message || "The upgrade failed.") + " Reload to try again.", "err"); }
-}
-
 /* ---------------- settings ---------------- */
 function openSettings() {
   const s = DATA.settings || {};
@@ -992,13 +892,12 @@ function openSettings() {
   $("setupDlg").showModal();
 }
 $("setupCancel").onclick = () => $("setupDlg").close();
-$("lockNowBtn").onclick = () => { store.del(LS_KEY); store.del(LS_CACHE); location.reload(); };
+
 $("setupForm").addEventListener("submit", async e => {
   e.preventDefault();
   const err = $("setupError");
   const athlete = $("setAthlete").value.trim(), apiKey = $("setApiKey").value.trim();
   if (athlete && !/^i?\d+$/.test(athlete)) { err.textContent = "The athlete ID looks like i123456."; return; }
-  if (!CORE) { err.textContent = "Your data is still being upgraded. Reload the page and try again."; return; }
   $("setupSave").disabled = true; $("setupSave").textContent = "Saving…"; err.textContent = "";
   const before = { settings: { ...(DATA.settings || {}) } };
   try {
@@ -1060,7 +959,9 @@ $("histForm").addEventListener("submit", async e => {
 function toggleMenu(force) { const open = force ?? $("layout").classList.contains("closed"); $("layout").classList.toggle("closed", !open); $("menuBtn").setAttribute("aria-expanded", String(open)); }
 $("menuBtn").onclick = () => toggleMenu();
 $("updateBtn").onclick = update;
-$("settingsBtn").onclick = () => openSettings();
+$("settingsBtn").onclick = () => { if (innerWidth <= 1100) toggleMenu(false); openSettings(); };
+$("lockBtn").onclick = SiteLock.lock;
+document.querySelectorAll("dialog.sheet .x").forEach(b => b.onclick = () => b.closest("dialog").close());
 
 function render(scrollToToday) {
   const v = views.find(x => x.key === current) || views[0];
@@ -1074,18 +975,27 @@ function render(scrollToToday) {
   }
 }
 function openApp() {
-  $("lock").hidden = true; $("app").hidden = false;
+  $("app").hidden = false;
   DATA.runs ||= {}; DATA.races ||= []; DATA.history ||= []; DATA.settings ||= {};
   if (innerWidth <= 1100) toggleMenu(false);
   rebuild(); render(true); idleStatus();
 }
 
-(async function start() {
-  const ok = await loadFiles();
-  if (ok && CORE && await tryRemembered()) {
-    try { openApp(); following = takeToken(); }
-    catch (e) { console.error(e); startupProblem = "The page hit an error while drawing (" + (e.message || e) + "). Tell Claude this message."; showLock(); }
-  } else showLock();
+/* ---------------- opening: the shared lock (tools/site-lock.js) ---------------- */
+(async function () {
+  store.del("running:key");      // the key this page used to keep for itself
+  await loadFiles();
+  const reload = " Reload the page; if it keeps happening, tell Claude this message.";
+  SiteLock.start({
+    name: "Running",
+    salt: () => { if (!CORE) throw new Error("Your data couldn't be loaded. Check your connection and reload the page."); return CORE.wraps.pw.salt; },
+    check: async raw => { const w = CORE.wraps.pw; DEK = await importDek(await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(w.iv) }, await importDek(raw), unb64(w.key))); },
+    open: async raw => {
+      try { await decryptAll(); } catch (e) { console.error(e); throw new Error("Your data couldn't be loaded (" + (e.message || e) + ")." + reload); }
+      try { openApp(); } catch (e) { console.error(e); $("app").hidden = true; throw new Error("The page hit an error while drawing (" + (e.message || e) + ")." + reload); }
+      following = takeToken(raw);
+    },
+  });
 })();
 </script>
 </body>
