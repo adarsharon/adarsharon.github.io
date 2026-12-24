@@ -92,7 +92,8 @@ h2{font-size:27px}#status{margin:0;width:100%}
 <main>
 <nav aria-label="Lists"></nav>
 <div id="content"></div>
-<button id="toggle" class="row">Show completed tasks</button>
+<button aria-controls="completed" id="toggle" class="row">Show completed tasks</button>
+<div id="completed" hidden></div>
 <footer><button id="backup">Export encrypted backup</button><button id="restore">Restore backup</button><input type="file" hidden id="file"><span id="status" role="status">Edits stay in this browser</span></footer>
 </main></div>
 <dialog><form id="edit"><h2></h2><div id="fields"></div>
@@ -261,22 +262,31 @@ function render(){
     const b=button(nav,name,()=>{tab=i;show=false;render()});
     b.setAttribute('aria-pressed',String(tab===i));
   });
-  let count=0;
+  const completed=$('#completed'),finished=[];
+  completed.replaceChildren();
+  completed.hidden=!show;
   for(const section of data[tab].slice(1)){
     const [title,headers,rows]=section;
     const top=add(content,'div');top.className='row';
     add(top,'h2',title);
     button(top,'+ Add task',()=>edit(section)).className='primary';
-    const visible=rows.filter(r=>!r.done||show);
-    count+=rows.filter(r=>r.done).length;
+    const visible=[];
+    for(const r of rows)(r.done?finished:visible).push({section,r});
     if(!visible.length){add(content,'p',rows.length?'All tasks completed.':'No tasks yet.');continue}
-    const table=add(content,'table');table.setAttribute('aria-label',title);
+    drawTable(content,title,headers,visible);
+  }
+  if(show){
+    if(!finished.length)add(completed,'p','No completed tasks yet.');
+    else drawTable(completed,'Completed tasks',tab===1?['Item / When','Details']:data[tab][1][1],finished);
+  }
+  function drawTable(parent,title,headers,visible){
+    const table=add(parent,'table');table.setAttribute('aria-label',title);
     if(tab===2)table.className='uc';
     const head=add(add(table,'thead'),'tr');
     add(head,'th').setAttribute('aria-label','Completed');
     for(const h of headers)add(head,'th',h);
     const body=add(table,'tbody');
-    for(const r of visible){
+    for(const {section,r} of visible){
       const tr=add(body,'tr');
       if(r.done)tr.className='done';
       const box=add(add(tr,'td'),'input');
@@ -289,13 +299,16 @@ function render(){
         cell.tabIndex=0;cell.title='Edit '+headers[i];
         cell.onclick=()=>edit(section,r,i);
         cell.onkeydown=e=>{if(e.target===cell&&e.key==='Enter')cell.click()};
+        if(r.done && tab===1 && i===0){
+          add(cell,'small',section[0]);add(cell,'br');
+        }
         format(cell,value||'—');
       });
     }
   }
   $('#toggle').textContent=show?'Hide completed tasks':'Show completed tasks';
   $('#toggle').setAttribute('aria-expanded',String(show));
-  $('#toggle').title=count+' completed';
+  $('#toggle').title=finished.length+' completed';
 }
 $('#toggle').onclick=()=>{show=!show;render()};
 $('#backup').onclick=()=>{
