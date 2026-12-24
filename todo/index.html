@@ -68,6 +68,15 @@ dialog{overflow:auto;max-height:90dvh;width:min(540px,93vw);padding:24px;backgro
 #closeEdit{flex:none;width:44px;height:44px;padding:0;border:0;font:400 30px/1 var(--sans)}
 #edit{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 24px 16px}
 dialog::backdrop{background:#25343866}
+.sortable th:first-child{width:84px}
+.sortable td:first-child{white-space:nowrap}
+.grip{width:26px;height:26px;margin:-2px 8px -2px -6px;padding:0;border:0;color:#93a29c;vertical-align:middle;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.grip svg{display:block;margin:auto;pointer-events:none}
+.grip:hover{background:none;color:var(--ink)}
+.dragging{position:relative;z-index:5;background:var(--white);box-shadow:0 0 0 1px var(--line-dark),0 6px 18px rgba(37,52,56,.18)}
+.dragging .grip{color:var(--orange-text)}
+.sorting,.sorting *{cursor:grabbing!important;-webkit-user-select:none;user-select:none}
+.sorting td[data-title]:hover{background:none}
 dialog label{display:block;font-weight:600;margin-top:16px}
 textarea{font-weight:400;resize:vertical}
 #err{color:var(--heart)}
@@ -91,6 +100,9 @@ textarea{font-weight:400;resize:vertical}
   td{border:0;padding:0;min-width:0}
   td:first-child{position:absolute;left:2px;top:4px;padding:12px}
   td:first-child input{display:block;margin:0;width:20px;height:20px}
+  .sortable td:first-child{display:flex;align-items:center;left:0;top:0;padding:0}
+  .sortable .grip{width:36px;height:48px;margin:0}
+  .sortable td:nth-child(2){padding-left:50px}
   td:nth-child(2){font-size:17px;font-weight:600;line-height:1.35;padding:14px 0 13px 32px;border-bottom:1px solid var(--line)}
   td:nth-child(n+3){padding:10px 0 3px}
   td:nth-child(n+3)::before{display:block;content:attr(data-title);color:var(--green);font:600 12px/1.4 var(--sans);letter-spacing:.035em;margin-bottom:3px;direction:ltr;text-align:left}
@@ -441,7 +453,67 @@ function edit([title,headers,rows],row,index){
   dialog.showModal();$('#edit').scrollTop=0;inputs[0].focus();
 }
 $('#closeEdit').onclick=$('#cancel').onclick=()=>dialog.close();
+/* ---------- reordering: drag a row by its dots, or focus the dots and press the up and down arrows ---------- */
+const rowOf=new WeakMap();let grips=new Map();
+// put the active rows of a table in this order; completed ones keep their places in between
+function reorder(rows,order){
+  const wanted=new Set(order),slots=rows.flatMap((r,i)=>wanted.has(r)?[i]:[]);
+  if(order.every((r,i)=>rows[slots[i]]===r))return false;
+  return change(()=>slots.forEach((slot,i)=>{rows[slot]=order[i]}));
+}
+function addGrip(cell,tr,rows,r){
+  const grip=add(cell,'button');grip.type='button';grip.className='grip';
+  grip.title='Drag to reorder';
+  grip.setAttribute('aria-label','Move '+r.c[0].replaceAll('*','')+'. Drag, or press the up and down arrow keys');
+  grip.innerHTML='<svg viewBox="0 0 10 16" width="10" height="16" fill="currentColor" aria-hidden="true"><circle cx="2" cy="2" r="1.5"/><circle cx="8" cy="2" r="1.5"/><circle cx="2" cy="8" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="2" cy="14" r="1.5"/><circle cx="8" cy="14" r="1.5"/></svg>';
+  rowOf.set(tr,r);grips.set(r,grip);
+  const body=tr.parentNode,order=()=>[...body.rows].map(x=>rowOf.get(x));
+  grip.onkeydown=async e=>{
+    const step=e.key==='ArrowUp'?-1:e.key==='ArrowDown'?1:0;if(!step)return;
+    e.preventDefault();
+    const list=order(),i=list.indexOf(r),j=i+step;if(j<0||j>=list.length)return;
+    [list[i],list[j]]=[list[j],list[i]];
+    await reorder(rows,list);grips.get(r)?.focus();
+  };
+  grip.onpointerdown=e=>{
+    if(e.button||busy)return;
+    e.preventDefault();grip.setPointerCapture(e.pointerId);
+    const held=e.clientY-tr.getBoundingClientRect().top;
+    let y=e.clientY,frame;
+    tr.classList.add('dragging');document.body.classList.add('sorting');
+    // The other rows move around the dragged one: taking that one out of the page would end the drag.
+    const place=()=>{
+      for(;;){
+        tr.style.transform='';
+        const me=tr.getBoundingClientRect(),dy=y-held-me.top,next=tr.nextElementSibling,prev=tr.previousElementSibling;
+        const n=next?.getBoundingClientRect(),p=prev?.getBoundingClientRect();
+        if(n && me.bottom+dy>n.top+n.height/2){body.insertBefore(next,tr);continue}
+        if(p && me.top+dy<p.top+p.height/2){body.insertBefore(prev,tr.nextSibling);continue}
+        tr.style.transform='translateY('+(dy<0?prev?dy:Math.max(dy,-8):next?dy:Math.min(dy,8))+'px)';
+        return;
+      }
+    };
+    const scroll=()=>{      // near the top or bottom of the screen, the page scrolls along
+      const top=y-110,bottom=y-(innerHeight-70),by=top<0?top:bottom>0?bottom:0;
+      if(by){scrollBy(0,Math.max(-14,Math.min(14,by/4)));place()}
+      frame=requestAnimationFrame(scroll);
+    };
+    const finish=async keep=>{
+      cancelAnimationFrame(frame);
+      grip.onpointermove=grip.onpointerup=grip.onpointercancel=null;removeEventListener('keydown',escape,true);
+      document.body.classList.remove('sorting');tr.classList.remove('dragging');tr.style.transform='';
+      if(!keep || !await reorder(rows,order()))render();
+    };
+    const escape=e=>{if(e.key==='Escape'){e.preventDefault();finish(false)}};
+    grip.onpointermove=e=>{y=e.clientY;place()};
+    grip.onpointerup=()=>finish(true);
+    grip.onpointercancel=()=>finish(false);
+    addEventListener('keydown',escape,true);
+    frame=requestAnimationFrame(scroll);
+  };
+}
 function render(){
+  grips=new Map();
   const nav=$('nav'),content=$('#content');
   nav.replaceChildren();content.replaceChildren();
   data.forEach(([name],i)=>{
@@ -477,6 +549,8 @@ function render(){
     const table=add(parent,'table');table.setAttribute('aria-label',title);
     if(tab===4)table.className='tracker';
     if(tab===2)table.className='uc';
+    const sortable=parent===content && visible.length>1;      // completed tasks and single rows have nothing to reorder
+    if(sortable)table.classList.add('sortable');
     const head=add(add(table,'thead'),'tr');
     add(head,'th').setAttribute('aria-label','Completed');
     for(const h of headers)add(head,'th',h);
@@ -484,7 +558,9 @@ function render(){
     for(const {section,r} of visible){
       const tr=add(body,'tr');
       if(r.done)tr.className='done';
-      const box=add(add(tr,'td'),'input');
+      const first=add(tr,'td');
+      if(sortable)addGrip(first,tr,section[2],r);
+      const box=add(first,'input');
       box.type='checkbox';box.checked=r.done;
       box.setAttribute('aria-label',(r.done?'Reopen ':'Complete ')+r.c[0].replaceAll('*',''));
       box.onchange=()=>change(()=>r.done=box.checked);
