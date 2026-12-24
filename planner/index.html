@@ -136,7 +136,7 @@ textarea{font-weight:400;resize:vertical}
 <div class="row"><button class="primary">Save</button><button type="button" id="cancel">Cancel</button></div></form></dialog>
 <dialog id="syncDlg"><form id="syncForm"><h2>Sync settings</h2>
 <p>With a GitHub token, the planner is saved (encrypted) in your site repository, so it's the same in every browser and device. The token is stored inside the encrypted planner, so it only works after your password unlocks it.</p>
-<p><small>You can reuse the token you made for the running page (fine-grained, only adarsharon.github.io, <b>Contents: Read and write</b>). If you make a new one: github.com → Settings → Developer settings → Fine-grained tokens.</small></p>
+<p><small>The running page uses this token too. To make one: github.com → Settings → Developer settings → Fine-grained tokens, only adarsharon.github.io, <b>Contents: Read and write</b>.</small></p>
 <label>GitHub token<textarea id="token" rows="2" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></textarea></label>
 <div id="syncErr" role="alert" style="color:var(--heart)"></div>
 <div class="row"><button class="primary" id="syncSave">Save</button><button type="button" id="syncCancel">Cancel</button></div></form></dialog>

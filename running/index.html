@@ -304,9 +304,7 @@ dialog.sheet h3 { font: 600 13px var(--sans); color: var(--green); margin: 18px 
     </div>
 
     <h3>GitHub (saving your data)</h3>
-    <div class="how" id="ghHow">Create a fine-grained token at <b>github.com → Settings → Developer settings → Fine-grained tokens</b>:
-      <ol><li>Resource owner: <b>adarsharon</b> (you)</li><li>Repository access: <b>Only select repositories</b>, then pick <b>adarsharon.github.io</b>. The repository permissions only appear after this step.</li><li>Under Permissions, find <b>Contents</b> (on newer GitHub: click <b>Add permissions</b> and tick Contents) and set it to <b>Read and write</b>.</li><li>Pick an expiration (a year is fine), click <b>Generate token</b>, and copy it here.</li></ol></div>
-    <label class="field"><span>Token</span><input id="setToken" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label>
+    <div class="how" id="ghHow">This page uses the planner's GitHub token. To change it, open <a href="/planner/">the planner</a>, paste the new one in <b>Sync settings</b>, then reload this page.</div>
 
     <h3 id="pwHead">Password</h3>
     <div class="row2">
@@ -518,6 +516,7 @@ $("lockForm").addEventListener("submit", async e => {
     $("lockPass").value = "";
     if (CORE) remember(days);
     openApp();
+    if (CORE) following = followPlanner(secret);
     if (!CORE) upgrade(secret, days);
   } catch (e) {
     console.error("unlock failed at stage", stage, e);
@@ -539,7 +538,7 @@ function snapshotFiles() { const out = {}; for (const [p, v] of Object.entries(p
 const ghHeaders = () => ({ Authorization: `Bearer ${DATA.settings.ghToken}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" });
 async function gh(path, opts = {}) {
   const r = await fetch(`https://api.github.com/repos/${REPO}${path}`, { ...opts, headers: { ...ghHeaders(), ...(opts.body ? { "Content-Type": "application/json" } : {}) }, cache: "no-store" });
-  if (r.status === 401 || r.status === 403) throw new Error("GitHub refused the token. Check it in Settings (it needs Contents: Read and write on this repository).");
+  if (r.status === 401 || r.status === 403) throw new Error("GitHub refused the token. Paste a working one in the planner's Sync settings, then reload this page.");
   return r;
 }
 // one commit with several files: blobs inline in a new tree, a commit on top of main, then move main to it
@@ -561,7 +560,7 @@ async function commitFiles(files, removals, message) {
 }
 // save whatever changed since the last save; `force` lists paths to write even if unchanged
 async function save(message, { force = [], removals = [], newPassword = false } = {}) {
-  if (!DATA.settings || !DATA.settings.ghToken) throw new Error("Add your GitHub token in Settings to save.");
+  if (!DATA.settings || !DATA.settings.ghToken) throw new Error("No GitHub token yet. Add one in the planner's Sync settings, then reload this page.");
   const plain = plainFiles(), now = new Date().toISOString();
   const changed = Object.keys(plain).filter(p => force.includes(p) || SAVED[p] !== JSON.stringify(plain[p]));
   const gone = Object.keys(SAVED).filter(p => !plain[p]);
@@ -589,6 +588,41 @@ async function save(message, { force = [], removals = [], newPassword = false } 
   for (const p of gone) delete SAVED[p];
   store.set(LS_CACHE, { core: CORE, years: YEARS });
   return true;
+}
+
+/* ---------------- GitHub token: taken from the planner ---------------- */
+// Both pages save to the same repo, so the token is entered once, in the planner's Sync settings. The planner's data
+// opens with the shared password (just typed here) or with the key this browser remembers for the planner.
+let following = Promise.resolve();
+function plannerDeviceKey() {
+  return new Promise(res => {
+    const q = indexedDB.open("private-planner-v1", 1);
+    q.onupgradeneeded = () => q.result.createObjectStore("planner");      // same as the planner does on a first visit
+    q.onerror = () => res(null);
+    q.onsuccess = () => {
+      const g = q.result.transaction("planner").objectStore("planner").get("device");
+      g.onsuccess = () => { q.result.close(); res(g.result && g.result.until > Date.now() ? g.result.key : null); };
+      g.onerror = () => { q.result.close(); res(null); };
+    };
+  });
+}
+async function followPlanner(secret) {
+  try {
+    const file = await getJSON("planner/data.json"), s = DATA.settings;
+    if (!file || !file.blob || (s.tokenFrom && file.updated <= s.tokenFrom)) return;      // nothing newer than what we have
+    const b = unb64(file.blob);
+    let token = null;
+    for (const key of [plannerDeviceKey, () => secret && kek(secret, b.slice(0, 16), KDF_ITER)]) {
+      try { const k = await key(); if (!k) continue; token = JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(16, 28) }, k, b.slice(28)))).settings.ghToken || null; break; } catch {}
+    }
+    if (!token || token === s.ghToken) return;
+    const before = { ...s };
+    Object.assign(s, { ghToken: token, tokenFrom: file.updated });
+    let cur;
+    try { const r = await gh(`/contents/${DIR}/core.json?ref=${BRANCH}&t=${Date.now()}`); if (!r.ok) throw 0; cur = JSON.parse(dec.decode(unb64((await r.json()).content.replace(/\n/g, "")))); }
+    catch { DATA.settings = before; return; }                              // the planner's token doesn't work: keep ours
+    if (cur.updated === CORE.updated) await save();                         // otherwise this tab is behind the repo; the token goes in with the next save
+  } catch (e) { console.warn("could not take the token from the planner", e); }
 }
 
 /* ---------------- intervals.icu sync ---------------- */
@@ -647,8 +681,10 @@ async function fetchDetail(r) {
   return Object.keys(detail).length ? { v: DETAIL_V, ...detail } : null;
 }
 async function update() {
+  await following;
   const s = DATA.settings || {};
-  if (!s.apiKey || !s.athleteId || !s.ghToken) { openSettings(); setStatus("Add your intervals.icu and GitHub details first.", "err"); return; }
+  if (!s.apiKey || !s.athleteId) { openSettings(); setStatus("Add your intervals.icu details first.", "err"); return; }
+  if (!s.ghToken) { setStatus("No GitHub token yet. Add one in the planner's Sync settings, then reload this page.", "err"); return; }
   const btn = $("updateBtn"); btn.disabled = true; btn.classList.add("busy");
   try {
     setStatus("Checking intervals.icu…");
@@ -970,7 +1006,7 @@ async function upgrade(password, days) {
 /* ---------------- settings ---------------- */
 function openSettings() {
   const s = DATA.settings || {};
-  $("setAthlete").value = s.athleteId || ""; $("setApiKey").value = s.apiKey || ""; $("setToken").value = s.ghToken || "";
+  $("setAthlete").value = s.athleteId || ""; $("setApiKey").value = s.apiKey || "";
   $("setPass1").value = $("setPass2").value = ""; $("setupError").textContent = "";
   $("setupDlg").showModal();
 }
@@ -979,16 +1015,15 @@ $("lockNowBtn").onclick = () => { store.del(LS_KEY); store.del(LS_CACHE); locati
 $("setupForm").addEventListener("submit", async e => {
   e.preventDefault();
   const p1 = $("setPass1").value, p2 = $("setPass2").value, err = $("setupError");
-  const athlete = $("setAthlete").value.trim(), apiKey = $("setApiKey").value.trim(), token = $("setToken").value.trim();
+  const athlete = $("setAthlete").value.trim(), apiKey = $("setApiKey").value.trim();
   if (p1 && p1.length < 8) { err.textContent = "Use at least 8 characters (a short phrase is best)."; return; }
   if (p1 !== p2) { err.textContent = "The two passwords don't match."; return; }
-  if (!token) { err.textContent = "The GitHub token is needed to save anything."; return; }
   if (athlete && !/^i?\d+$/.test(athlete)) { err.textContent = "The athlete ID looks like i123456."; return; }
   if (!CORE) { err.textContent = "Your data is still being upgraded. Reload the page and try again."; return; }
   $("setupSave").disabled = true; $("setupSave").textContent = "Saving…"; err.textContent = "";
   const before = { settings: { ...(DATA.settings || {}) }, pw: CORE.wraps.pw };
   try {
-    DATA.settings = { ...(DATA.settings || {}), athleteId: athlete, apiKey, ghToken: token };
+    DATA.settings = { ...(DATA.settings || {}), athleteId: athlete, apiKey };
     if (p1) CORE.wraps = { ...CORE.wraps, pw: await wrap(DEK_RAW, p1) };   // only the small core file changes
     const saved = await save(p1 ? "Running page: new password" : "Running page: settings", { force: p1 ? [`${DIR}/core.json`] : [], newPassword: !!p1 });
     $("setupDlg").close();
@@ -1015,6 +1050,7 @@ $("raceCancel").onclick = () => $("raceDlg").close();
 async function saveWith(mutate, message, errEl, btn) {
   const snapshot = JSON.stringify({ races: DATA.races, history: DATA.history });
   btn.disabled = true; errEl.textContent = "";
+  await following;
   try { mutate(); await save(message); rebuild(); render(false); idleStatus(); return true; }
   catch (ex) { const s = JSON.parse(snapshot); DATA.races = s.races; DATA.history = s.history; errEl.textContent = ex.message || "Saving failed."; return false; }
   finally { btn.disabled = false; }
@@ -1069,7 +1105,7 @@ function openApp() {
 (async function start() {
   const ok = await loadFiles();
   if (ok && CORE && await tryRemembered()) {
-    try { openApp(); }
+    try { openApp(); following = followPlanner(); }
     catch (e) { console.error(e); startupProblem = "The page hit an error while drawing (" + (e.message || e) + "). Tell Claude this message."; showLock(); }
   } else showLock();
 })();
