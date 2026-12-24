@@ -230,7 +230,7 @@ async function commit(files,message){
     const base=(await (await gh('/git/commits/'+head)).json()).tree.sha;
     const tree=Object.entries(files).map(([path,obj])=>({path,mode:'100644',type:'blob',content:JSON.stringify(obj)}));
     const t=await gh('/git/trees',{method:'POST',body:JSON.stringify({base_tree:base,tree})});if(!t.ok)throw Error('Saving to GitHub failed ('+t.status+').');
-    const c=await gh('/git/commits',{method:'POST',body:JSON.stringify({message,tree:(await t.json()).sha,parents:[head]})});if(!c.ok)throw Error('Saving to GitHub failed ('+c.status+').');
+    const c=await gh('/git/commits',{method:'POST',body:JSON.stringify({message:'Update data',/* the repo is public: no details in the note */tree:(await t.json()).sha,parents:[head]})});if(!c.ok)throw Error('Saving to GitHub failed ('+c.status+').');
     const u=await gh('/git/refs/heads/'+BRANCH,{method:'PATCH',body:JSON.stringify({sha:(await c.json()).sha})});
     if(u.ok)return;
     if(u.status!==422||attempt)throw Error('Saving to GitHub failed ('+u.status+').');
