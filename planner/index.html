@@ -64,6 +64,12 @@ td a{color:var(--orange-text);text-underline-offset:3px}
 footer{margin-top:34px;border-top:1px solid var(--line);padding-top:16px}
 #status{margin-left:auto}
 dialog{overflow:auto;max-height:90dvh;width:min(540px,93vw);padding:24px;background:var(--white);color:inherit;border:1px solid var(--line-dark);border-top:4px solid var(--ink)}
+#editDlg{padding:0;overflow:hidden;max-height:90vh;max-height:90dvh}
+#editDlg[open]{display:flex;flex-direction:column}
+.edit-header{display:flex;align-items:center;gap:12px;flex:none;padding:14px 12px 12px 24px;border-bottom:1px solid var(--line)}
+.edit-header h2{min-width:0;overflow-wrap:anywhere}
+#closeEdit{flex:none;width:44px;height:44px;padding:0;border:0;font:400 30px/1 var(--sans)}
+#edit{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 24px 16px}
 dialog::backdrop{background:#25343866}
 dialog label{display:block;font-weight:600;margin-top:16px}
 textarea{font-weight:400;resize:vertical}
@@ -99,7 +105,12 @@ h2{font-size:27px}#status{margin:0;width:100%}
 <div id="completed" hidden></div>
 <footer><button id="syncBtn">Sync settings</button><button id="backup">Export encrypted backup</button><button id="restore">Restore backup</button><input type="file" hidden id="file"><span id="status" role="status">Edits stay in this browser</span></footer>
 </main></div>
-<dialog id="editDlg"><form id="edit"><h2></h2><div id="fields"></div>
+<dialog id="editDlg" aria-labelledby="editTitle">
+<div class="edit-header">
+  <h2 id="editTitle"></h2>
+  <button type="button" id="closeEdit" aria-label="Close without saving" title="Close without saving">×</button>
+</div>
+<form id="edit"><div id="fields"></div>
 <small>Use **bold** or [label](https://…) for links.</small>
 <div class="row"><button class="primary">Save</button><button type="button" id="cancel">Cancel</button></div></form></dialog>
 <dialog id="syncDlg"><form id="syncForm"><h2>Sync settings</h2>
@@ -410,9 +421,9 @@ function edit([title,headers,rows],row,index){
     });
     dialog.close();
   };
-  dialog.showModal();inputs[0].focus();
+  dialog.showModal();$('#edit').scrollTop=0;inputs[0].focus();
 }
-$('#cancel').onclick=()=>dialog.close();
+$('#closeEdit').onclick=$('#cancel').onclick=()=>dialog.close();
 function render(){
   const nav=$('nav'),content=$('#content');
   nav.replaceChildren();content.replaceChildren();
