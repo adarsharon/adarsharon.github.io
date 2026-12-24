@@ -97,19 +97,29 @@ h2{font-size:27px}#status{margin:0;width:100%}
 <div id="content"></div>
 <button aria-controls="completed" id="toggle" class="row">Show completed tasks</button>
 <div id="completed" hidden></div>
-<footer><button id="backup">Export encrypted backup</button><button id="restore">Restore backup</button><input type="file" hidden id="file"><span id="status" role="status">Edits stay in this browser</span></footer>
+<footer><button id="syncBtn">Sync settings</button><button id="backup">Export encrypted backup</button><button id="restore">Restore backup</button><input type="file" hidden id="file"><span id="status" role="status">Edits stay in this browser</span></footer>
 </main></div>
-<dialog><form id="edit"><h2></h2><div id="fields"></div>
+<dialog id="editDlg"><form id="edit"><h2></h2><div id="fields"></div>
 <small>Use **bold** or [label](https://…) for links.</small>
 <div class="row"><button class="primary">Save</button><button type="button" id="cancel">Cancel</button></div></form></dialog>
+<dialog id="syncDlg"><form id="syncForm"><h2>Sync settings</h2>
+<p>With a GitHub token, the planner is saved (encrypted) in your site repository, so it's the same in every browser and device. The token is stored inside the encrypted planner, so it only works after your password unlocks it.</p>
+<p><small>You can reuse the token you made for the running page (fine-grained, only adarsharon.github.io, <b>Contents: Read and write</b>). If you make a new one: github.com → Settings → Developer settings → Fine-grained tokens.</small></p>
+<label>GitHub token<textarea id="token" rows="2" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></textarea></label>
+<div id="syncErr" role="alert" style="color:var(--heart)"></div>
+<div class="row"><button class="primary" id="syncSave">Save</button><button type="button" id="syncCancel">Cancel</button></div></form></dialog>
 <script>
 'use strict';
 const seed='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';
 
 const $=s=>document.querySelector(s), enc=new TextEncoder();
 const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const b64=a=>{let s='';const u=new Uint8Array(a);for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)};
 const salt=bytes(seed).slice(0,16);
 let db,key,data,tab=0,show=false,revision,busy=false;
+// payload = { lists, settings: {ghToken, inboxPrivate}, applied: [inbox item ids], updated }
+let payload={lists:null,settings:{},applied:[],updated:''};
+let remoteUpdated=null;      // `updated` of the repo copy this browser last loaded or saved
 async function derive(password){
   const material=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveKey']);
   return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:600000},material,
@@ -120,7 +130,7 @@ async function pack(value){
   const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify(value)));
   const buffer=new Uint8Array(28+cipher.byteLength);
   buffer.set(salt);buffer.set(iv,16);buffer.set(new Uint8Array(cipher),28);
-  return btoa(Array.from(buffer,n=>String.fromCharCode(n)).join(''));
+  return b64(buffer);
 }
 async function unpack(blob,k){
   const b=bytes(blob);
@@ -150,26 +160,146 @@ async function readSaved(blob,k){
   const previous=await crypto.subtle.importKey('raw',bytes(raw),'AES-GCM',false,['decrypt']);
   return unpack(blob,previous);
 }
-async function loadPlanner(blob,k){
-  const lists=await readSaved(blob,k);
-  if(lists.length===3 || lists.length===4)lists.push(...(await unpack(seed,k)).slice(lists.length));
-  return lists;
+// older saves held just the lists; newer ones hold the whole payload
+async function loadPayload(blob,k){
+  const saved=await readSaved(blob,k);
+  const p=Array.isArray(saved)?{lists:saved,settings:{},applied:[],updated:''}:{settings:{},applied:[],updated:'',...saved};
+  if(p.lists.length===3 || p.lists.length===4)p.lists.push(...(await unpack(seed,k)).slice(p.lists.length));
+  return p;
 }
+
+/* ---------- the copy in the site repo ---------- */
+const REPO='adarsharon/adarsharon.github.io', BRANCH='main', DATA_PATH='planner/data.json', INBOX_PATH='planner/inbox.json';
+async function getJSON(path){
+  for(let i=0;i<3;i++){
+    try{const r=await fetch('/'+path+'?t='+Date.now(),{cache:'no-store'});if(r.status===404)return null;if(r.ok)return await r.json()}catch{}
+    await new Promise(res=>setTimeout(res,700*(i+1)));
+  }
+  throw Error('Could not reach the site. Check your connection.');
+}
+const ghHeaders=()=>({Authorization:'Bearer '+payload.settings.ghToken,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'});
+async function gh(path,opts={}){
+  const r=await fetch('https://api.github.com/repos/'+REPO+path,{...opts,cache:'no-store',headers:{...ghHeaders(),...(opts.body?{'Content-Type':'application/json'}:{})}});
+  if(r.status===401||r.status===403)throw Error('GitHub refused the token. Check it in Sync settings (it needs Contents: Read and write on this repository).');
+  return r;
+}
+async function ghFile(path){   // current repo version of a JSON file, straight from GitHub (not the possibly stale site)
+  const r=await gh('/contents/'+path+'?ref='+BRANCH+'&t='+Date.now());
+  if(r.status===404)return null;
+  if(!r.ok)throw Error('Could not read '+path+' from GitHub ('+r.status+').');
+  const j=await r.json();
+  return JSON.parse(new TextDecoder().decode(bytes(j.content.replace(/\n/g,''))));
+}
+// one commit with several files
+async function commit(files,message){
+  for(let attempt=0;attempt<2;attempt++){
+    const ref=await gh('/git/ref/heads/'+BRANCH);if(!ref.ok)throw Error('Could not read the repository ('+ref.status+').');
+    const head=(await ref.json()).object.sha;
+    const base=(await (await gh('/git/commits/'+head)).json()).tree.sha;
+    const tree=Object.entries(files).map(([path,obj])=>({path,mode:'100644',type:'blob',content:JSON.stringify(obj)}));
+    const t=await gh('/git/trees',{method:'POST',body:JSON.stringify({base_tree:base,tree})});if(!t.ok)throw Error('Saving to GitHub failed ('+t.status+').');
+    const c=await gh('/git/commits',{method:'POST',body:JSON.stringify({message,tree:(await t.json()).sha,parents:[head]})});if(!c.ok)throw Error('Saving to GitHub failed ('+c.status+').');
+    const u=await gh('/git/refs/heads/'+BRANCH,{method:'PATCH',body:JSON.stringify({sha:(await c.json()).sha})});
+    if(u.ok)return;
+    if(u.status!==422||attempt)throw Error('Saving to GitHub failed ('+u.status+').');
+  }
+}
+let syncing=Promise.resolve();
+function sync(message,{inbox}={}){   // queued so saves go out in order
+  syncing=syncing.then(()=>pushToRepo(message,inbox)).catch(e=>{status(e.message,true);throw e});
+  return syncing;
+}
+async function pushToRepo(message,inbox){
+  if(!payload.settings.ghToken){status('Edits stay in this browser · add a GitHub token in Sync settings to sync');return}
+  status('Saving to GitHub…');
+  const current=await ghFile(DATA_PATH);
+  if(current && current.updated!==remoteUpdated){   // someone (another device) saved since we loaded
+    alert('This planner was changed on another device. It will reload to show the latest version; please redo your last change.');
+    await record('updated',null);location.reload();throw Error('Reloading');
+  }
+  const files={[DATA_PATH]:{v:2,updated:payload.updated,blob:revision}};
+  const box=await ghFile(INBOX_PATH);
+  if(!box || inbox){   // keep items that arrived meanwhile; drop the ones already applied
+    files[INBOX_PATH]={v:1,publicKey:await publicKeyJwk(),items:(box?.items||[]).filter(it=>!payload.applied.includes(it.id))};
+  }
+  await commit(files,message);
+  remoteUpdated=payload.updated;
+  status('Saved · synced to GitHub');
+}
+
+/* ---------- inbox: rows added from GitHub, encrypted to this planner's public key ---------- */
+async function ensureInboxKeys(){
+  if(payload.settings.inboxPrivate)return false;
+  const kp=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveKey']);
+  payload.settings.inboxPrivate=await crypto.subtle.exportKey('jwk',kp.privateKey);
+  return true;
+}
+async function publicKeyJwk(){
+  const {d,key_ops,ext,...pub}=payload.settings.inboxPrivate;
+  return {...pub,key_ops:[],ext:true};
+}
+async function openItem(it){
+  const priv=await crypto.subtle.importKey('jwk',payload.settings.inboxPrivate,{name:'ECDH',namedCurve:'P-256'},false,['deriveKey']);
+  const epk=await crypto.subtle.importKey('jwk',it.epk,{name:'ECDH',namedCurve:'P-256'},false,[]);
+  const k=await crypto.subtle.deriveKey({name:'ECDH',public:epk},priv,{name:'AES-GCM',length:256},false,['decrypt']);
+  const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(it.iv)},k,bytes(it.ct));
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+async function applyInbox(){
+  if(!payload.settings.inboxPrivate)return 0;
+  let box; try{box=await getJSON(INBOX_PATH)}catch{return 0}
+  let n=0;
+  for(const it of box?.items||[]){
+    if(payload.applied.includes(it.id))continue;
+    try{
+      const item=await openItem(it);
+      const t=payload.lists.find(l=>l[0].toLowerCase()===String(item.tab).toLowerCase());
+      const section=t&&t.slice(1).find(s=>s[0].toLowerCase()===String(item.section).toLowerCase());
+      if(!section){console.warn('inbox item for an unknown table',item.tab,item.section);continue}
+      const cells=section[1].map((_,i)=>String(item.cells?.[i]??''));
+      if(!cells[0])continue;
+      section[2].push({c:cells,done:!!item.done});
+      payload.applied.push(it.id);n++;
+    }catch(e){console.warn('inbox item could not be opened',e)}
+  }
+  return n;
+}
+
 async function openLists(k,remember){
   revision=await record('lists');
-  data=await loadPlanner(revision??seed,k);
-  key=k;
-  if(revision && isLegacy(revision)){
-    const migrated=await pack(data);
-    await record('lists',migrated);
-    revision=migrated;
+  const localUpdated=await record('updated')||'';
+  const remote=await getJSON(DATA_PATH).catch(()=>null);
+  if(remote && remote.updated>localUpdated){
+    payload=await loadPayload(remote.blob,k);
+    remoteUpdated=remote.updated;
+    key=k;
+    await record('lists',remote.blob);revision=remote.blob;await record('updated',remote.updated);
+  }else{
+    payload=await loadPayload(revision??seed,k);
+    key=k;
+    remoteUpdated=remote?remote.updated:null;
+    if(revision && isLegacy(revision)){
+      const migrated=await pack(payload);
+      await record('lists',migrated);
+      revision=migrated;
+    }
   }
+  data=payload.lists;
   if(remember!==undefined)await record('device',remember?{key,version:2,until:Date.now()+365*86400000}:null);
   $('#pass').value='';
   render();
   $('#gate').hidden=true;$('#app').hidden=false;
+  // first sync from this browser, local edits newer than the repo, or new inbox items
+  const newKeys=payload.settings.ghToken?await ensureInboxKeys():false;
+  const added=await applyInbox();
+  const localNewer=!!payload.settings.ghToken && revision && (!remote || localUpdated>remote.updated);
+  if(added||newKeys||localNewer){
+    await saveLocal();
+    render();
+    sync(added?'Planner: add '+added+' item'+(added>1?'s':'')+' from the inbox':'Planner: sync',{inbox:added||newKeys}).catch(()=>{});
+  }else status(payload.settings.ghToken?'Synced to GitHub':'Edits stay in this browser · add a GitHub token in Sync settings to sync');
 }
-const login=$('#login'),submit=$('#login button'),dialog=$('dialog');
+const login=$('#login'),submit=$('#login button'),dialog=$('#editDlg');
 submit.disabled=true;
 const request=indexedDB.open('private-planner-v1',1);
 request.onupgradeneeded=()=>request.result.createObjectStore('planner');
@@ -196,20 +326,27 @@ $('#lock').onclick=async()=>{
   try{await record('device',null);channel.postMessage('lock');location.reload()}
   catch{alert('Could not forget this browser. Please retry.')}
 };
-async function change(fn){
+function status(msg,bad){const s=$('#status');s.textContent=msg;s.style.color=bad?'var(--heart)':''}
+async function saveLocal(){
+  payload.updated=new Date().toISOString();
+  const blob=await pack(payload);
+  await record('lists',blob);
+  revision=blob;
+  await record('updated',payload.updated);
+}
+async function change(fn,message){
   if(busy)return false;
   busy=true;
-  const old=structuredClone(data);
+  const old=structuredClone(payload);
   $('#app').inert=true;
   try{
     fn();
-    const blob=await pack(data);
-    await record('lists',blob);
-    revision=blob;
-    $('#status').textContent='Saved in this browser';
+    await saveLocal();
+    status(payload.settings.ghToken?'Saved in this browser · syncing…':'Saved in this browser');
+    sync(message||'Planner: edit').catch(()=>{});
     return true;
   }catch(e){
-    data=old;
+    payload=old;data=payload.lists;
     alert('Changes were not saved. '+e.message);
     return false;
   }finally{busy=false;$('#app').inert=false;render()}
@@ -240,7 +377,7 @@ function format(node,value){
 }
 function edit([title,headers,rows],row,index){
   const fields=$('#fields');fields.replaceChildren();
-  $('dialog h2').textContent=row?'Edit '+headers[index]:tab>=3?'Add '+headers[0].toLowerCase():'Add task';
+  $('#editDlg h2').textContent=row?'Edit '+headers[index]:tab>=3?'Add '+headers[0].toLowerCase():'Add task';
   const inputs=[];
   headers.forEach((h,i)=>{
     if(row && i!==index)return;
@@ -338,9 +475,28 @@ $('#restore').onclick=()=>$('#file').click();
 $('#file').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;e.target.value='';
   try{
-    const incoming=await loadPlanner((await f.text()).trim(),key);
-    if(confirm('Replace all lists in this browser with this backup?'))await change(()=>data=incoming);
+    const incoming=await loadPayload((await f.text()).trim(),key);
+    if(confirm('Replace all lists with this backup?'))await change(()=>{payload.lists=incoming.lists;data=payload.lists},'Planner: restore backup');
   }catch{alert('Unable to open this backup with your planner key.')}
+};
+
+/* ---------- sync settings ---------- */
+const syncDlg=$('#syncDlg');
+$('#syncBtn').onclick=()=>{$('#token').value=payload.settings.ghToken||'';$('#syncErr').textContent='';syncDlg.showModal()};
+$('#syncCancel').onclick=()=>syncDlg.close();
+$('#syncForm').onsubmit=async e=>{
+  e.preventDefault();
+  const token=$('#token').value.trim(), before=structuredClone(payload.settings);
+  $('#syncSave').disabled=true;$('#syncErr').textContent='';
+  try{
+    payload.settings.ghToken=token||undefined;
+    if(token)await ensureInboxKeys();
+    await saveLocal();
+    if(token){remoteUpdated=(await ghFile(DATA_PATH))?.updated??null;await sync('Planner: start syncing',{inbox:true})}
+    else status('Edits stay in this browser');
+    syncDlg.close();
+  }catch(err){payload.settings=before;$('#syncErr').textContent=err.message}
+  finally{$('#syncSave').disabled=false}
 };
 </script>
 </body>
