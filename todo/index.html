@@ -149,7 +149,10 @@ const salt=bytes(seed).slice(0,16);
 let db,key,data,tab=0,show=false,revision,busy=false;
 // payload = { lists, settings: {ghToken, inboxPrivate}, applied: [inbox item ids], updated }
 let payload={lists:null,settings:{},applied:[],updated:''};
-let remoteUpdated=null;      // `updated` of the repo copy this browser last loaded or saved
+// Versions of the lists (their `updated` stamps) this browser has loaded or saved. The public site serves an old copy for a
+// minute or two after each save, and GitHub can lag a little too, so only a version not in here comes from another device.
+let known=new Set(), pushed='', version='';      // pushed: the version last known to be in the repo; version: what is on screen
+async function see(v){known.delete(v);known.add(v);await record('known',[...known].slice(-80))}
 async function pack(value){
   const iv=crypto.getRandomValues(new Uint8Array(12));
   const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify(value)));
@@ -225,8 +228,9 @@ async function ghFile(path){   // current repo version of a JSON file, straight 
   return JSON.parse(new TextDecoder().decode(bytes(j.content.replace(/\n/g,''))));
 }
 // one commit with several files
-async function commit(files,message){
+async function commit(files,check){
   for(let attempt=0;attempt<2;attempt++){
+    if(attempt)await check();      // something else was saved to the repo meanwhile: was it the lists?
     const ref=await gh('/git/ref/heads/'+BRANCH);if(!ref.ok)throw Error('Could not read the repository ('+ref.status+').');
     const head=(await ref.json()).object.sha;
     const base=(await (await gh('/git/commits/'+head)).json()).tree.sha;
@@ -246,21 +250,43 @@ function sync(message,{inbox}={}){   // queued so saves go out in order
 async function pushToRepo(message,inbox){
   if(!payload.settings.ghToken){status('Edits stay in this browser · add a GitHub token on adarsharon.com/pages to sync');return}
   status('Saving to GitHub…');
-  const current=await ghFile(DATA_PATH);
-  if(current && current.updated!==remoteUpdated){   // someone (another device) saved since we loaded
-    alert('These lists were changed on another device. It will reload to show the latest version; please redo your last change.');
-    await record('updated',null);location.reload();throw Error('Reloading');
-  }
-  const files={[DATA_PATH]:{v:2,updated:payload.updated,blob:revision}};
+  const check=async()=>{
+    const current=await ghFile(DATA_PATH);
+    if(current && !known.has(current.updated)){
+      alert('These lists were changed on another device. The page will reload to show the latest version; please redo your last change.');
+      await record('updated',null);location.reload();throw Error('Reloading');
+    }
+    return current;
+  };
+  const current=await check();
+  const sent=version, blob=revision;                 // more edits can come in while this one is on its way
+  if(current?.updated===sent && !inbox){pushed=sent;status('Saved · synced to GitHub');return}   // went out with an earlier save
+  const files={[DATA_PATH]:{v:2,updated:sent,blob}};
   const box=await ghFile(INBOX_PATH);
   if(!box || inbox){   // keep items that arrived meanwhile; drop the ones already applied
     files[INBOX_PATH]={v:1,publicKey:await publicKeyJwk(),items:(box?.items||[]).filter(it=>!payload.applied.includes(it.id))};
   }
-  await commit(files,message);
-  remoteUpdated=payload.updated;
+  await commit(files,check);
+  pushed=sent;
   await record('synced',true);
-  status('Saved · synced to GitHub');
+  status(version===sent?'Saved · synced to GitHub':'Saving to GitHub…');
 }
+// back on this tab: show what was changed elsewhere in the meantime
+async function refresh(){
+  const idle=()=>!document.hidden && !busy && !dialog.open && !document.body.classList.contains('sorting') && version===pushed;
+  if(!key || !payload.settings.ghToken || !idle())return;
+  try{
+    if(await record('lists')!==revision){location.reload();return}      // changed in another tab of this browser
+    const current=await ghFile(DATA_PATH);
+    if(!current || known.has(current.updated))return;
+    const latest=await loadPayload(current.blob,key);
+    if(!idle())return;
+    await record('lists',current.blob);revision=current.blob;await record('updated',current.updated);await see(current.updated);
+    payload=latest;data=payload.lists;version=pushed=current.updated;
+    render();status('Synced to GitHub');
+  }catch(e){console.warn('could not check for changes',e)}
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
 
 /* ---------- inbox: rows added from GitHub, encrypted to this page's public key ---------- */
 async function ensureInboxKeys(){
@@ -310,14 +336,31 @@ async function takeToken(raw){
     const before={...s};
     Object.assign(s,{ghToken:token,tokenFrom:file.updated});
     let current;try{current=await ghFile(DATA_PATH)}catch{payload.settings=before;return false}   // that token doesn't work: keep ours
-    return !current||current.updated===remoteUpdated;
+    return !current||known.has(current.updated);
   }catch(e){console.warn("could not take the site's token",e);return false}
+}
+
+// the lists straight from the repo, which the public site lags behind; needs the token, which is inside the lists
+async function latestFromRepo(blobs,k){
+  for(const blob of blobs){
+    if(!blob)continue;
+    try{
+      const token=(await loadPayload(blob,k)).settings.ghToken;
+      if(!token)continue;
+      payload.settings={ghToken:token};
+      return await Promise.race([ghFile(DATA_PATH),new Promise(done=>setTimeout(done,6000,null))]);
+    }catch(e){console.warn('could not read the repo directly',e)}
+  }
+  return null;
 }
 
 async function openLists(k,raw){
   revision=await record('lists');
   const localUpdated=await record('updated')||'';
-  const remote=await getJSON(DATA_PATH).catch(()=>null);
+  known=new Set(await record('known')||[]);
+  let remote=await getJSON(DATA_PATH).catch(()=>null);
+  const direct=await latestFromRepo([revision,remote?.blob],k);
+  if(direct && (!remote || direct.updated>remote.updated))remote=direct;
   let keepLocal=false;
   if(remote && revision && !(await record('synced'))){
     // this browser has edits that were never synced, and another browser already set up syncing
@@ -327,24 +370,23 @@ async function openLists(k,raw){
     const synced=await loadPayload(remote.blob,k);
     payload=await loadPayload(revision,k);
     payload.settings={...synced.settings,...payload.settings};payload.applied=synced.applied;
-    payload.updated=new Date().toISOString();
-    remoteUpdated=remote.updated;key=k;
+    key=k;pushed=remote.updated;
     await saveLocal();
   }else if(remote && (remote.updated>localUpdated || !(await record('synced')))){
     payload=await loadPayload(remote.blob,k);
-    remoteUpdated=remote.updated;
     key=k;
     await record('lists',remote.blob);revision=remote.blob;await record('updated',remote.updated);await record('synced',true);
+    version=pushed=remote.updated;
   }else{
     payload=await loadPayload(revision??seed,k);
-    key=k;
-    remoteUpdated=remote?remote.updated:null;
+    key=k;version=localUpdated;pushed=remote?remote.updated:'';
     if(revision && isLegacy(revision)){
       const migrated=await pack(payload);
       await record('lists',migrated);
       revision=migrated;
     }
   }
+  if(remote)await see(remote.updated);
   data=payload.lists;
   render();
   $('#app').hidden=false;
@@ -384,8 +426,9 @@ async function saveLocal(){
   payload.updated=new Date().toISOString();
   const blob=await pack(payload);
   await record('lists',blob);
-  revision=blob;
-  await record('updated',payload.updated);
+  revision=blob;version=payload.updated;
+  await record('updated',version);
+  await see(version);
 }
 async function change(fn,message){
   if(busy)return false;
