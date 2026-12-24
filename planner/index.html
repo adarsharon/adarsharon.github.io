@@ -224,6 +224,7 @@ async function pushToRepo(message,inbox){
   }
   await commit(files,message);
   remoteUpdated=payload.updated;
+  await record('synced',true);
   status('Saved · synced to GitHub');
 }
 
@@ -269,11 +270,23 @@ async function openLists(k,remember){
   revision=await record('lists');
   const localUpdated=await record('updated')||'';
   const remote=await getJSON(DATA_PATH).catch(()=>null);
-  if(remote && remote.updated>localUpdated){
+  let keepLocal=false;
+  if(remote && revision && !(await record('synced'))){
+    // this browser has edits that were never synced, and another browser already set up syncing
+    keepLocal=!confirm('This browser has lists that were never synced, and GitHub already has a synced copy from another browser.\n\nOK: use the synced copy.\nCancel: keep this browser\'s lists and replace the synced copy.');
+  }
+  if(keepLocal){
+    const synced=await loadPayload(remote.blob,k);
+    payload=await loadPayload(revision,k);
+    payload.settings={...synced.settings,...payload.settings};payload.applied=synced.applied;
+    payload.updated=new Date().toISOString();
+    remoteUpdated=remote.updated;key=k;
+    await saveLocal();
+  }else if(remote && (remote.updated>localUpdated || !(await record('synced')))){
     payload=await loadPayload(remote.blob,k);
     remoteUpdated=remote.updated;
     key=k;
-    await record('lists',remote.blob);revision=remote.blob;await record('updated',remote.updated);
+    await record('lists',remote.blob);revision=remote.blob;await record('updated',remote.updated);await record('synced',true);
   }else{
     payload=await loadPayload(revision??seed,k);
     key=k;
@@ -292,7 +305,7 @@ async function openLists(k,remember){
   // first sync from this browser, local edits newer than the repo, or new inbox items
   const newKeys=payload.settings.ghToken?await ensureInboxKeys():false;
   const added=await applyInbox();
-  const localNewer=!!payload.settings.ghToken && revision && (!remote || localUpdated>remote.updated);
+  const localNewer=keepLocal || (!!payload.settings.ghToken && revision && (!remote || localUpdated>remote.updated));
   if(added||newKeys||localNewer){
     await saveLocal();
     render();
