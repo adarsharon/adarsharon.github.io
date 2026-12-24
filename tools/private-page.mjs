@@ -31,13 +31,13 @@ if (cmd === "open") {
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=EB+Garamond:ital,wght@0,400;0,500;1,400;1,500&display=swap" rel="stylesheet">
+<link rel="preload" href="/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/eb-garamond-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts/fonts.css?v=1">
 <style>body { margin: 0; background: #f8f7f3; }</style>
 </head>
 <body>
-<script src="/tools/site-lock.js?v=3"></script>
+<script src="/tools/site-lock.js?v=4"></script>
 <script>
 // The page is stored encrypted (AES-256-GCM, key from the password by PBKDF2-SHA256);
 // it is decrypted in the browser and never sent anywhere.

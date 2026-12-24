@@ -32,6 +32,10 @@ const EDIT_AUTHORS_URL = "https://github.com/adarsharon/adarsharon.github.io/edi
 const STATE_KEY = "arxiv-tracker-v1";
 const VISIT_GAP_MS = 30 * 60 * 1000;
 const SEEN_KEEP_MS = 90 * 86400000;
+// The lists shown last time, kept in this browser: shown at once on the next visit while INSPIRE
+// answers (which takes a few seconds), and kept on screen if INSPIRE can't be reached.
+const VIEW_KEY = "arxiv-tracker-view-v1";
+const VIEW_KEEP_MS = 30 * 86400000;
 
 // ---------------------------------------------------------------------------
 // Text helpers
@@ -341,6 +345,7 @@ function markSeen(st, keys, now) {
 }
 function ago(ms) {
   const min = Math.round(ms / 60000);
+  if (min < 1) return "a moment ago";
   if (min < 60) return min + (min === 1 ? " minute" : " minutes") + " ago";
   const h = Math.round(min / 60);
   if (h < 48) return h + (h === 1 ? " hour" : " hours") + " ago";
@@ -394,7 +399,13 @@ async function fetchRecentPapers(nowMs) {
   const size = Math.max(INSPIRE_PAGE_SIZE, Math.ceil(total / INSPIRE_MAX_PARALLEL));
   const pages = Math.ceil(total / size);
   const all = await Promise.all(Array.from({ length: pages }, (_, i) => fetchJson(recentPapersUrl(nowMs, i + 1, size))));
-  const hits = all.flatMap((d) => (d.hits && d.hits.hits) || []);
+  // A record added while the pages are being fetched shifts the rest, so one can turn up on two pages.
+  const seen = new Set();
+  const hits = all.flatMap((d) => (d.hits && d.hits.hits) || []).filter((h) => {
+    const id = (h.metadata && h.metadata.control_number) || h.id;
+    if (id === undefined || !seen.has(id)) { seen.add(id); return true; }
+    return false;
+  });
   return { hits: { total, hits } };
 }
 
@@ -464,43 +475,78 @@ function utcStamp(ms) {
     " " + pad2(d.getUTCHours()) + ":" + pad2(d.getUTCMinutes());
 }
 
+function loadView(nowMs) {
+  try {
+    const v = JSON.parse(localStorage.getItem(VIEW_KEY));
+    return v && nowMs - v.t < VIEW_KEEP_MS && Array.isArray(v.papers) && Array.isArray(v.citations) ? v : null;
+  } catch (_) { return null; }
+}
+function saveView(view) {
+  try { localStorage.setItem(VIEW_KEY, JSON.stringify(view)); } catch (_) { /* private mode etc. */ }
+}
+
 async function main() {
   const status = document.getElementById("status");
   const results = document.getElementById("results");
+  const listingEl = document.getElementById("listing");
   const nowMs = Date.now();
   const st = beginVisit(loadState(), nowMs);
-  saveState(st);
-  let citations = [], papers = [], citationError = "", paperError = "", listing = null;
-  const citationsTask = fetchJson(citationsUrl())
-    .then((d) => { citations = processCitations(d); })
-    .catch((e) => { citationError = e.message || String(e); });
-  const papersTask = Promise.all([fetchJson(AUTHORS_FILE + "?t=" + nowMs, 1), fetchRecentPapers(nowMs)])
-    .then(([cfg, d]) => {
-      const candidates = buildTrackedAuthorCandidates(cfg.authors || [], cfg.aliases || {});
-      papers = processRecentPapers(d, candidates, nowMs);
-      try { listing = inspireListing(d, nowMs); } catch (_) { listing = null; }
-    })
-    .catch((e) => { paperError = e.message || String(e); });
-  await Promise.all([citationsTask, papersTask]);
-  const newKeys = markSeen(st, citations.map(citationKey).concat(papers.map(paperKey)), nowMs);
   saveState(st);
   // ?demo-new: also mark the top two papers and citations as New, for display only
   // (what this browser has seen is recorded exactly as on a normal visit).
   const demo = typeof location !== "undefined" && /[?&]demo-new(?:[=&]|$)/.test(location.search);
-  const shownNew = new Set(newKeys);
-  if (demo) {
-    citations.slice(0, 2).forEach((c) => shownNew.add(citationKey(c)));
-    papers.slice(0, 2).forEach((p) => shownNew.add(paperKey(p)));
+  let shown = "";
+  // Draws the lists and returns the keys that are new on this visit.
+  const draw = (v, citationError, paperError) => {
+    const newKeys = markSeen(st, v.citations.map(citationKey).concat(v.papers.map(paperKey)), nowMs);
+    saveState(st);
+    const marked = new Set(newKeys);
+    if (demo) {
+      v.citations.slice(0, 2).forEach((c) => marked.add(citationKey(c)));
+      v.papers.slice(0, 2).forEach((p) => marked.add(paperKey(p)));
+    }
+    const html = renderSections(v.papers, v.citations, citationError, paperError, marked);
+    if (html !== shown) { results.innerHTML = html; shown = html; }
+    if (listingEl && v.listing) { listingEl.innerHTML = formatListingLine(v.listing); listingEl.hidden = false; }
+    return newKeys;
+  };
+
+  const last = loadView(nowMs);
+  if (last) {
+    draw(last, "", "");
+    status.textContent = "Showing the lists from " + ago(nowMs - last.t) + " while INSPIRE is checked for new papers…";
   }
-  results.innerHTML = renderSections(papers, citations, citationError, paperError, shownNew);
+  const view = { t: nowMs, citations: null, papers: null, listing: null };
+  let citationError = "", paperError = "";
+  const citationsTask = fetchJson(citationsUrl())
+    .then((d) => { view.citations = processCitations(d); })
+    .catch((e) => { citationError = e.message || String(e); });
+  const papersTask = Promise.all([fetchJson(AUTHORS_FILE + "?t=" + nowMs, 1), fetchRecentPapers(nowMs)])
+    .then(([cfg, d]) => {
+      const candidates = buildTrackedAuthorCandidates(cfg.authors || [], cfg.aliases || {});
+      view.papers = processRecentPapers(d, candidates, nowMs);
+      try { view.listing = inspireListing(d, nowMs); } catch (_) { view.listing = null; }
+    })
+    .catch((e) => { paperError = e.message || String(e); });
+  await Promise.all([citationsTask, papersTask]);
+
+  const failed = citationError || paperError;
+  if (!failed) saveView(view);
+  // a list that couldn't be fetched keeps last time's content
+  if (!view.citations) { view.citations = last ? last.citations : []; if (last) citationError = ""; }
+  if (!view.papers) { view.papers = last ? last.papers : []; if (last) { paperError = ""; view.listing = last.listing; } }
+  const newKeys = draw(view, citationError, paperError);
+  if (failed) {
+    status.textContent = "INSPIRE could not be reached (" + failed + ")." +
+      (last ? " Showing the lists from " + ago(nowMs - last.t) + "." : "") + " Reload to try again.";
+    return;
+  }
   let visitNote;
   if (!st.prevVisitEnd) visitNote = " First visit recorded in this browser: from now on, items added since your previous visit are marked new.";
   else if (newKeys.size) visitNote = ' <span class="new-count">' + newKeys.size + " new</span> since your last visit " + ago(nowMs - st.prevVisitEnd) + ".";
   else visitNote = " Nothing new since your last visit " + ago(nowMs - st.prevVisitEnd) + ".";
   if (demo) visitNote += " Demo: the top two items in each list are marked New for display only.";
   status.innerHTML = "Fresh data fetched at " + utcStamp(Date.now()) + " UTC." + visitNote;
-  const listingEl = document.getElementById("listing");
-  if (listingEl && listing) { listingEl.innerHTML = formatListingLine(listing); listingEl.hidden = false; }
 }
 
 if (typeof module !== "undefined" && module.exports) {

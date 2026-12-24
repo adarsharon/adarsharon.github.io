@@ -294,19 +294,27 @@ function breakingHeightFt(hM, tS) {
   return mToFt(hbM);
 }
 
+// Wind and rain come in one request (the rain check needs the past 3 days).
+function forecastUrl(lat, lon, tz) {
+  return "https://api.open-meteo.com/v1/forecast" +
+    `?latitude=${lat}&longitude=${lon}` +
+    "&hourly=wind_speed_10m,wind_direction_10m,precipitation" +
+    `&wind_speed_unit=mph&past_days=3&forecast_days=7&timezone=${tz.replace(/\//g, "%2F")}`;
+}
+
 async function fetchOpenmeteo(lat, lon, target, noaaStation = null, exposure = 1.0, tz = TZ) {
   const tzQ = tz.replace(/\//g, "%2F");
+  const tide = noaaStation ? fetchNoaaTide(noaaStation, target) : null;   // all requests go out together
+  const wind = cachedGetJson(forecastUrl(lat, lon, tz));
+  wind.catch(() => {});                                                   // reported below, if the waves load
   const marine = await cachedGetJson(
     "https://marine-api.open-meteo.com/v1/marine" +
     `?latitude=${lat}&longitude=${lon}` +
     "&hourly=wave_height,wave_period,swell_wave_height,swell_wave_period," +
     "swell_wave_direction,wind_wave_height,wind_wave_period" +
     `&forecast_days=7&timezone=${tzQ}`);
-  const forecast = await cachedGetJson(
-    "https://api.open-meteo.com/v1/forecast" +
-    `?latitude=${lat}&longitude=${lon}` +
-    "&hourly=wind_speed_10m,wind_direction_10m" +
-    `&wind_speed_unit=mph&forecast_days=7&timezone=${tzQ}`);
+
+  const forecast = await wind;
 
   function pick(block, key) {
     const times = block.hourly.time, vals = block.hourly[key];
@@ -358,7 +366,7 @@ async function fetchOpenmeteo(lat, lon, target, noaaStation = null, exposure = 1
     swell_dir: swellDir !== null ? pyRound(swellDir) : null,
     tide_ft: null,
   };
-  cond.tide_ft = noaaStation ? await fetchNoaaTide(noaaStation, target) : null;
+  cond.tide_ft = await tide;
   return cond;
 }
 
@@ -416,11 +424,7 @@ async function fetchNws(lat, lon, target, exposure = 1.0, tz = TZ) {
 // Total precipitation (mm) in the 72 h before target. null on failure.
 async function fetchRain72h(lat, lon, target, tz = TZ) {
   try {
-    const data = await cachedGetJson(
-      "https://api.open-meteo.com/v1/forecast" +
-      `?latitude=${lat}&longitude=${lon}` +
-      "&hourly=precipitation&past_days=3&forecast_days=7" +
-      `&timezone=${tz.replace(/\//g, "%2F")}`);
+    const data = await cachedGetJson(forecastUrl(lat, lon, tz));
     const times = data.hourly.time, precip = data.hourly.precipitation;
     const start = target - 72 * HOUR;
     let total = 0.0;
@@ -693,7 +697,8 @@ async function setup() {
   const $ = (id) => document.getElementById(id);
   const params = new URLSearchParams(location.search);
   const dates = dateOptions();
-  const selDate = params.get("date"), selHour = params.get("hour"), selBeach = params.get("beach") || "all";
+  // a saved or restored address can hold a day that is over: use today then
+  const asked = params.get("date"), selDate = asked && (dates.some((d) => d.value === asked) ? asked : dates[0].value), selHour = params.get("hour"), selBeach = params.get("beach") || "all";
   let beaches = [];
   try { beaches = await loadBeaches(); }
   catch (e) { $("results").innerHTML = '<p class="loading">Could not load beaches.json (' + escapeHtml(e.message) + ").</p>"; }
@@ -705,15 +710,19 @@ async function setup() {
   $("beach").value = selBeach;
   $("date").value = selDate || dates[0].value;
   $("hour").value = selHour || "9";
+  // left open overnight: start again, so that "Today" is today
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && dateOptions()[0].value !== dates[0].value) location.reload(); });
+  let latest = 0;
 
   async function run(dateStr, hourStr, beachSel) {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr || ""), hr = Number(hourStr);
     if (!m || !Number.isInteger(hr) || hr < 0 || hr > 23) { $("results").innerHTML = ""; return; }
     const target = Date.UTC(+m[1], +m[2] - 1, +m[3], hr);
     const chosen = beaches.filter((b) => beachSel === "all" || b.name === beachSel);
+    const mine = ++latest;
     $("results").innerHTML = '<p class="loading">Checking the surf&hellip;</p>';
     const results = await Promise.all(chosen.map((b) => checkBeach(b, target)));
-    $("results").innerHTML = results.map(renderResult).join("");
+    if (mine === latest) $("results").innerHTML = results.map(renderResult).join("");   // unless a newer check has started
   }
 
   $("picker").addEventListener("submit", (ev) => {

@@ -7,9 +7,9 @@
 <meta name="referrer" content="no-referrer">
 <title>To-do</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=EB+Garamond:ital,wght@0,400;0,500;1,400;1,500&display=swap" rel="stylesheet">
+<link rel="preload" href="/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/eb-garamond-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts/fonts.css?v=1">
 <style>
 :root {
   --paper: #f8f7f3; --paper-dark: #f1efe9; --white: #fffefa;
@@ -137,7 +137,7 @@ textarea{font-weight:400;resize:vertical}
 <form id="edit"><div id="fields"></div>
 <small>Use **bold** or [label](https://…) for links.</small>
 <div class="row"><button class="primary">Save</button><button type="button" id="cancel">Cancel</button></div></form></dialog>
-<script src="/tools/site-lock.js?v=3"></script>
+<script src="/tools/site-lock.js?v=4"></script>
 <script>
 'use strict';
 const seed='TVZ42sed0cXeo/W3aYERrDp3x/59sc/GR2Q8KOxwBOWehrHheQfypxMcFH6FoIZ2Dwcxup1V0Vrba7+B5u+/T39c3Mpe6o7xPHgwuj8B8hlq/8LtRe1RB2zkwmLin7ZtbfLUCp8DBmCa8O7qqB8BGtD0pcguyrQiwRgbQSZXjIt4g7hwMsEkS2qcJUxm+G4R7LBxIZAgMHAc4orNzK8gzgn1tpsvaSs84thdlmQbyYaUTv2oW4uFWi+pmsdnOa6znD2Fhz1Ymi1Xl43amodaYJASsQqUfYEl82QDS/9UxB6OTMz/874U5/9IswBycAT1+IpHhjsB+mWZsJFPyAIQYDSvjJGVi3dk8o82bF1cKVwGRdfb6XTOCJF0/LcEaI7Qz9Tev8g11sC+qeUEgRCS0QU8NPqeW/9kplpDZJwrvY4tmeXRJj9SDr+ePEBudxYzwWVVQRcwKKg04OJVmprswiHUj+RRGF79jbqyk2kvywUGNer2gP2n3O9v4FQFr26sa32kUMPjxTcwnHHsRONNx5NyHmHmSGY0qNKXGDKb8S6zppwa0ZazE3cFHDGPTXy4FlNrP175s3aO8j0ug5ggeSXPY28zvxGDJQESGuY75p64LgGHfqifjb+jRSbLgb9mciYyW8Bs/7DTVZmzakERdv5aVq/2fRn6pjuR4r+Ref2ohIEnXsEjSEFn8xUEE5awQDElTRbE8ZIMq5ZbUQom4O7cFzcAB3Njl5swCfAHRhvYe4BfD2wEsX8dVlpP9RiaOH45TnovMVYKS/QHjZMsCwBAnlM5Im+8fzLjmbv40gxeq7wzhtuZAolPND9LjUSZNHocB9AekwGozkT31I0KMG8tazHP1zKjRuXpxXyOgePEduzTaHHL752Ki/D4+rWPXrvgvZCytZVi6LK89HqGpPF3hiA8qW4oaQ54kho2j+MfnviguO4Gq0Pz1lIvbeHAUYECDg8NAz0gOS3kw96HnLPPurvirAY73GCmJ1MNcwGcvyAI44MuCye/SQw6Q2Sb12zqiw4uHoHfbKZSCBOzWHKT3byb84s5xvPwdJb61k+/Ut3OpydZIW0vyt/eK630b2X5zBSOGLHpyWPTmGcSh79mk9qccgPgZrYUMaD011/DRTTJKTvAXMC6dPku6f0PUiwM9BmnPuRNqDA7BYQnRqYG0EH7LJ83pwY8b6RQMlVAfgyBBd4h+oG+xKaMBgzm46woi/+F9VMY3XxJ2TiUH6VVgbU4PB8bWgD7yLOixL2QQGh5JilBHyWtBl+yoyTZ2kMT2TolyKu72M7gQ597aJCSljsZt1PkbYsQqEtAswu+VpBxRGw9NFzxUzJgrqUG+4VBgmlGBVztTwczLWHiKgz+zB6Qi5AxukHEMS3LNHXXRufBFY5lCEaTYnxhGDAmRiaFBjvsLhYUULDb8RSQgVMsgm/kgUHRFEOLZ4TFotR50wYKJSdnZdW2euVlsw6mqxMwTeFQ2mMCNT1sKX5Wdlidr68S9zhAToNvrhaFhLH/skXsjkA45SEOqUHR4GymrN42QKm5S+G55mNk/iOIOQxMdBtNsNTbvGgXExhDWH5q+atYGWykWlqn7DTjQsBTl9ANmwc0CHIOp1UcucBDWLyt1sjnGjo4t89I3qqcuwe5ZFX6xNNhibKWhrbcdD8iXGm9kiQaGnPlQcMu5EX1swoTi3wJG/jgMCLLsfMxZFEFUXpCnTc9xz13pys45UTBYMqIxU6pGeDBmoo9719qc1pfJvFnI2wUdEPXzzSsb23/g7eqsigXse7FvzwVBXWkzJE2mPoAtVB+3QWsMrv48PvM+HjdlGiLmmN70nQSPU0hjL+tNG6TdjysA1ouwnC4c7lHMjAU+b7irg4VenF5hnEqodnFY+CqcUL98RlfoniqbLjDa67zuSJq5B+1JOO0KZs/LDp7WgQpa4qBAX64/SNuA+Mln17GZrrGRoNM3DMhrmQGrgTX0V8LcD7hcN0A05Ox1p3+i93uEQNMYf2MJdyTZe6rV2lfnf4ukg97tBDg+pUFwmTtfwZR9zGzaIo6K6z/nyUW7nQPwZJeODge2QuW7iu8rqDb3GwzNs35ReZUsKf3iyvX+5NOnTJzkiHumNT8xUPUmw9rtgaZdlZI4T9yLiaHgfVgXgoavOwsVje+Rf+is/NI7DGNfAejCu8U/IOBGMNS13wpMbj6WOuuwLxryEYxrCHMdSdKvA2qTfwZeuUR2KtoXAr9Tn8RJMMXbm75AzMxPLfI1xkqT0NXpaIjwk3ETE3FPAoII9AQW4sdhxCJlE1EzBIbpdMVY1vOLZK/wHKRwepfuUVQodkhDvxU9PvZR39RQtzmmP9To9I2br62Q4qw9dgNOyv5aSvg2MVF8L0xr5BVl0y+8Qz7lLnEtjNGrfZg49bn4Xs6KsJJdzyTpVkYIVU7Hj97OWrVRWdyAZozMkkSlLMzixJW+MvgxHrATpDHJCoY6GJkidnP28AQcJVyK5gatJnkVZXYWvX3WrfJVWOz6TiOcCXdoo/OGQeQCoRlp9/oqYbBH+72+UroUhE1/EkL4nC9GDYPY9ZrsMaTpBEPGaAM52ZZbVixeU2LK2VoZmpDzbjh9OI1vHa6qHeSt9wsUdVEk6TOa1tobynieeqBkpBpg51i4I3KvHOLpJZag/T0S+1Ee/UASACsltkRzrVd5Pg6+kNRRe6WYbyi+WdYd+cKMsptQ82cLfci/UO4MDCc3fW7JRdScU0eKwWcIqeYXGbIEB/ZbeCzSrvE01BTvoOlfrws7VBxJQ1ahK2CvSFvmHO4+qAcU1vxcwUwC+Z4yJAbgxAp7U3zxPd5/W6Z89dgCcFkqLSGmticJwtDgFI9kBcgEGdA6hep9ypaSCoAbq2qcItBXohaAcFrs8vObVB8YkiRbH4Uhkb52ywnpuDf21hHtYNGkHrZK+RW9xg8N3VA/LQzrY6skMuMgfoswlJPbJzxbmyOq5DpBVDmLOLFNfXOiQ+0kE4pfHaQxYVdSsrij3dJ181Jwvd+Jcd3TO65W2Fy5tuXWwmvkt8SW4XyNAqVdqvh5PMjoaWRIX3S9dLjciL61E3jdXaPhmoiyddpTEK7zb+ftAELCG+KA6V2BoV42k9CyKsn+l+MPPhQKxpObemA33eXPik9an4E5z8/WjLWxUZ4a2izzuNp+CSLLfJ7LrkJPyuwm/BymAky2rVYalkau8mVqEeC6n/4phyuuXDiO8x4lPyn4RDjMm/7Igm4nr0L4vFP5lWAp8uedbvdgkrL8wGWGUkG8gId2USE99YyrXMEtymH1ef0+0wDHV3Qdzf1OqQXLuuJ/pOQ5JYmCQevoFzAn5DsjTCpg3zE9cn0I20h+QMYYXT3jsXzTpuDF4oXZd2kE1wAyPRio8W0/3C6gynWq4K/t4cu5Ye/dWSp3zJ5mOE2TiPZ3stUyBgMkKP1+5OaTXcqqxFKn62APFRx/K/HPxj5BopQo/7HaT+GoXxhnCUetCN6/OEv1Kf1wSjdaptFTZ4KYwgzjxht+POYqinlO3vu5BwJM7yjbJ48o13tbZPU8JHaDOplkWhnrJzPvXC10lP8anscZCbiJWL/Asa3M9C4avgeROeL/GTWwm46ueyiNHgPwv7LfN/nwumEXSKoebpZjZXhOrgduPfyGcX/VJknKQr0VJWRqWwElSgxlHzJg2bzQF+AqK844J4wffJ6hMDQow3PySb4n2sq/shLMCOB1wuUabfX1PO+cKy9kE1ftbVl/2xiddcr78Y+As8057xcP0o6eJ94ktUZJL7V6ac5+CRvVWigKcdb7OPInVI32INcpQKyJxCyfF9fKeyWb7YVaaTV3uD/KVb3OLQkV3c4ZjrWwn4N9QNujtQKp8Kwwb0tK1NbEdRchaKzM8bwAZsH6ZCnG7toBwwwKY/bV4b/YU+4QSgk3T+FlwwGWKRNha+/DflhCMMfkPehQLGTtcz7TXCEqzhAvxJNTx15ATg80f2vIXf7wPlx4QkGzSdqmeqvf2ETm1MuKOWp3EJr349RyWGY8rjoF076A7f5c7518tD59891m1WvV85PYhAPAKi6FdVf+HJ+Zulani2NbFjLdCnhRAVtex+fHDRaigElBEShwqCPZxW+zCPfiYo6taFvv7AEXRchamvlvTAVrLLvC4CjGDMf3FHZah+IhkssQ9ZO59svEsMofoQcUSiAb2dUHm1UfwnSTRb6XR19GtQ0vUoY7WJ5BdjeC9uM3oY3UHOj46kL4QXWu/ftPVJ3E48Cte2YwM1n1zj+c4LzX8NwrNV42ToGCWNzTbW5C18TNJTY8lBj5tAiFTYMt5al0LO5UVQDR66bUhr7Ux6FOsvPdGB/hokoi+Q19xaQGEXHYCUDy9I9R2Y4/ON5UhrqqRN6jCc1I/Ng7qcT77QSAZFgDUl0zRjdAavTGBkOIRHD86S61Sit6tWc1XEjmZKt/wGnbXvUb5rC0EtLsBHe28uKQpqxcwZ28zRayyPeJL77fRg+svGZ+7rE7maVkpp1qRlGdJ+pxljlqIPrmXOb3Z0AgPwMhp5vg/McVcVKObNx76wDszXVBSY/crAglNu5egImU88d+I9KRyWQ8Ti78hj1yvyNbg+8o+QUI3sDFO8YbZDGaFJXKulGGLfwUUU9jSkgc/T2g7optMr15F2WfnuHiuliiwrZZey0DD+cfiDAq1N8KKqBBQg4qpgCyW8TelO32mM0lxP8sAXH1PMSWAHTwA1m2nrDxdU0C7qCRh2vQm+ZNwLtUpd1lVbMeEdKYgXy0F9Xj+AzkY1aqXA1clT0XRbv0QluHGLoB/D8OYMNELgNlKood7cdzH9fNZWfdYDVHn8PgkhOhmDWPpIbRA1LXT+f2KUMSU9R/XGgrkBEjNutsoma7pbBlN7IMlwqXdt4mAPFoTA5Wh+/mrjjj/w54el0YA8AeKx+pewde8dE+ixIKvSj5pxRHHKbWAZBm4GYXLs3k1icRsitDWPQ9T58VbarZwc7CRdQx3+xWv/8juUjMmvMGgfts7KQXs1FT5aEdVagBWeh/voTXYaZwh5Ktpn5p2WWakdDsFRmd+rqdxZA29kl3ePeKL80ps1DtSKpWe2DQa2clOKqjSMLvOevp/hEOAZtcqLf6HVBIItV9o762YFP5L6N+Vm9KnP2QB5ocsc4a6rDhkveASqu2yb8qFHqORWqAWes+/fe0vLej4z1Ajbp3K0w5SOqjQ2INzWXo129EiJusbJ7UbK6kzGGSLzDrd7FYrHX2eI6I9wSCLrtPOoU65F3+XRhpA467eoA4L3ZHSSp1QJDFXWiswFxHyO3FpuSeIbBhrVXHRAvQPsC33XjTBb1d9YwXOfUPYRepdPkJWdfo3Uq1mNYyumLyTGz0A2u4nZzGS2zmqi4brGY1s510b2QvEtUkux3bA5eUlISAz7QoYrWv7z+/FH0uAT8IxMn4pDeW/SGjWjWLfNbU87lBt5q+thWcAuKoiS+0pJM9Q1ySiYakPTZwwRwsZtdoWrJCEVGZgYWbMnd5Ch1AsPlBPurvDEyse29mS8AHp3VCxsTRzGt2BooGs3KEEtsrGIwkhHf0JNe8/wcVnwFUDsev1LGVWB68suoqkA0w9eWYJ0X7jHTkw9iE+RBQENKNfUWlyuBmdQv6j75ALRtdNzjpoyhtBOpMy+Yl2bv1lKDB/je3FEyBVMhSDTImEvMehIPInh4AeUPSGiwFbmtWcLQVNKDV8MMMs8RpE7EYdwevGWcT7al9o7o7Qk9S8SDQUsQQWkMbBrSHgpsNsDBhr6YwU9KyzM7NqHBDF1tQnAh7aAnPxtN0MPZyKiK9INiPuj3XyknsEvEjIzZAfklTETIQNRcNK0no97rmP66Mic3BKqT2DQYtAgBfiXzCaf4e1a1kuB/YmMFcDnQXQUzUT2318ytRXI+tUatPi44RjgQXzWNIyIjVgigPj/z8gv23Roj4arhRmlSs26liSILG64ykxUrWBbn10NijZ6R/ORfKu3iHYdjJTKRyhpWU2CcyNnaQbnSfBhEprI5XMsdwiWhCJ2Zpmg+ENiI763Ky/azQO2y47spMXRABnFFbm90LyDZH8yIuwTM0K9mG1mVsFFQUE2vjdiOd50MIHHOUB9VU7d3tjEAQNpxrA53cVJSEw7XOy0oEjf9sz4j4hsV7RmGq1HrT16RHBfVaJnwO/mkS38EA+6BGG3xwrUwsqsfwYtzvDbOU8AUj13cXiQ133OwKOiZSa7El9CruoYB1nYUCDP/HCZb5hgqm4PnvvUcetrRaG8o0vz+OlH6TxLpG7VzkHLYRC4HAkR62wvqCYVgaran/kN0QW78h0coMNv64ayQCt0YAnPKhDiPh+JCk8wsi/uaw2gl1ps1t+rkVE43Weu0atp01V48XST0ZDe4VA4CkERHGIqAG/5/Wh5060g+0Gz5v4Ig7uayS22N5G3XyeAY7mWQ/eHN4wNd7TGRUvlt3CdJADbU2P7CVKAeLhfK6J3wHehkNu+I4j+sapRck81GCXA0lLXQhDBgpe8qvJ3vygMXKlTtAgEuU7RDslDEpANQwWU8w7vs/B6ctWSfVyeFGRV+lBRhdbaFAsjIxSin/Trb685sAQa/lb1AaBDKHfgloIf85VS4wkcX7OZLyVbefFKnvzb3MjjUKftoWHeyTzXXdb/tRmDQ4O26bRM2A/G09jJus3W5l0DjiJPBTL10VlqQddyXWiaNv08KR6HcbODPX+QOViGOOJfG3MysxYyGMis+C0HTwWi/Neyo4CzEnCizIRZ7z+8tZCzzCh8M4GGOwr+4vKmfoYiwKxzlaa+BKqRGf0JoH1hkwG4CPSP3PeV/43pMlJFWjkXnLpWgSxqlxFYiEyrZVhMBkbGOkgUb4IO2mxrdFcKtm+yMEckDAtlZdTPeyG9GDopMTGzCFL5xOiHUf7qYE69Fde3E984gTxGg4zY0B1vdu9h64TOLd/8yJnmeIDffScUaQZoTnnR7svbLOUl4w93/BKFqqr5vewCJerUAJBC6zBpJHwWbyCxHhKwC3wfx9UHlLVzNZvEvs7w5tdiZrPsarc7kCZ6uKcuWM4E4d2TC6PGKyUlHC0wBfUm20ocKwaVgFjinAqMDW7abDhSFxMgtsmuMdUaBalGsqUPcWIIOdye+/bRs7dMG8pNzd1QfQG7JxSN0upUZ+hPfebt5GqSW5YeBD+pOYqbvUXa5e6eXStilG+VWnOWnZ12ptUdi11uurhr8r2lyBWMNje68b4qVJ57EGWKRrzy0A9pQujsx0WlY6baKqJebl66P//mEn7lHncNCuoIQbj5WWXsjUgtwf2fhpLCa+mA91+qLjg1oNGv76vb89WMZaulun56OJutHuabJIm7NbH4OSej7iIkJOf3f67Vglyiw8DOndItJ87GEh+9GZVsSwmEa4cOa/vpCRJzJQX3HjF2WPI4X90Qfi7obDst/SZcVG0JiodaZek1C2NVdmFBOkfZS0J71SrIVyfBwQTs7/HC/YRCWHvp5LUl48uhpJfLL8a5945zb1lwysYYAo/Rl5LCGCzK0W+RinnxTVFhtLxDez5fySFh6bC/GiD2rgSGr7JqxNKSdACtS/dopJSIESA4U7NcjWtEI+J8yEsw2hzyf1dhYGI8eX81forY1SDZB6lLB1HpouXIqNviFxjXXCk8u6ZdohVJiyJ3772l+8oPacGGT7NoxxejFgbEQ/+rvoo3IWYkNVvY5rE4Dq2oMqtgPiHLsGZuTyvjhd1XWpmdkPeu+Wk98ghyEms6f0pqi3JCQWDcRB5kOWh7YbToptEmgAYZhlSqllujKVYgMPdhrKrHjXfKRAgatsSo3aTecaHDzLGFLuI1sceJGXyHrAUWN1jc2V9iVQ4IXxCPW6iF1qu1rOUqMlvBkkwt/vV2W2U/OVaroub6waehiLZ0lMiwg0zgD7zAahlA9Q0yULNCq5Ph58oyKpr6FNx3NDHpJeTYSFbCGtdsEzGD38MKQD+dRE6iZ+9ImcWzjKjR0E1Ee+dLapvIfm+WRkqCU4WD2gxcBGfuBuQosLd0Dl+8WAGbECeGx54mH3V+Jf6opvfAQLk1QMfd371vphXRnX2AOv3rdcrhMJjQUMuuy/HPq9VbM8uFqb0CBo8CjQh2GAE0EpCeDJbXzuXrj8Wzjj42G5OYIqiOJ4tJEU5G/VXcK9qVO7UX0oHsj03cLliOKgfgCQp17qkptK5ZSjc3pwZdJ2EZW1LKxEaytii2gMBjFr4xhUjjIrf/qdEjQYW5BdRQr2WrTBKoDmIvWUyyQjaIVTsQ7wlW0HCwBealLRqFkwbU85d9EvYGdsFXopJfPW9ESfPk419IwFpiIKbxfphad5zLGbkhS6m8DWnzdeJDvWQsafNN2cLWS3Den/07E9y2jT2S2RfPdQoUAEzbr5/rOlif0zGkbngK1X/2pW98A8wn0pLIGXjsN4a32bNjIHHQ5d9P0deKAAK+uzYMrRm1hBc6bhhoayvLgoRZHQ13FKjWtU+G/9Iihxb+81ZUxSqf3r9R2PUPJ8DeR1Q6hWat4S3s4/B+6DdEuJIF5N+xlYuDf7Xzg3LOB5g9glt5Tgl69fdJmQqHT9pcTWGH4NhdMWMgWni7+QfdGo6NTaVG/9pcxESXDw1Swo2bFPlpC1LCUsZSIR2bT/LRfkxSeifRl665/UK0a7P5B7Jc+XK5Aso4xpBANBQqJXMA6uIksAdSdITbTw6oiBDk5a457STwgIM+gx7dDaQ9kU0U2knOFby1QByS2ggOIt0HDh0DCT0ei538Fxh87OzLSWWJm/9nIabCyJhovYBphu11cpI0EOg5uw0bpI51d6gutKNIXqbhlRteavNBGrer/M4Ydvnp7E+vg9o5dRdeG2aj36yIaXE48/YoXbMGN+KnNmBoLc9ISIsrRKiWbjOOkKzYw910CRxMhB9woI8acAT3cOLQtUK4HzbE+2Tt42E21gJqFf1pXzqyMD6ZtsOkXZ+cVf9VLklubAHtNCBB9VHahPcHjFkcFE4ifS2Vn5T9z/dfOCCZYZpDuURiY6+q6sUeD2Cq4WgY1zoEd1l/1/pdBdKVF2wNYXKVNOF54341Wq1qsAHceCzD4+Wu7AIc8bkKLGXPmeOVjWnilrkW9ZAS0tpo9nEyIqdEGm7WQZNbhMTZpdqh+lCJ5S40utyC9cy3EOxwBL1PSMxELuY39/2PU41qkiu672p4UMPmA1lW5TmzdgjQIQ+IVNilw7tuoI7mTHympbQNanpDWViXqrcSRavYLxIw3jBSQnHNhGqN9psb2v4y2dxXNEd5T9oG6CiEqerVxyrB3As4XlskVYujWimnZynYuM6mCwLZqxfp9FP+gS8nsUNsLmWYXuFEEDUesrAQQpBG1DHkop00M7vGNht8B/IUrORmC+c4Jtn0VpG9Sv+A6v/c7V13YDOlqQ/DIGDfht1JsIrCeBXk8vqDNrp4ZB9E+sDbINzCytiJDdh0ai3qJc4rs7NOcpkPsMTn8mQSqBVd7yjVfuwKyK5d9uF6O/3PfEFKI8cgA83qp3iBy4Z78mu7WwsnpXc4b5o6G25MQtLqxQ5AF6McIJSyhCB24P7BQyOELanQhQMViU/aMxKPViGzufaMh445jYoQZvr9n5cbCPSjEddP3vkfoVyouTJJAmlx9/cnTk7n4WAoAxDrJEtCK3FYqm4Iskni2oNYl35iRkajzBKazGykjJ1HHKXzTZg6S4yBBn/lw4r+nsHqTK+XoWOhwabRn81k9/3l0fSx3jpBtCcp0SKCDV/9OEGSgx+Ns5+5QOvHAXj0mrQf0wIw2nsqcNRckIZzIufBd5e+1RA94np1Vgfyq+7CqCvyWyvOO6vh2ws6PfMY0mEeXTvF/nHFtYrK6Kqp8wHPIB4A1qkJ9VD6ft2sIGJ6fC7jXdvVkYMHHQE4s2Oljob57wTC0ZdyVH/IVc4+wncbBIs0Xw6SJNB09HgZ3ujNVYeJ9PXMGtUyh8/tcbyP4Fn/Fb7PslQSop0bX9L3piqeXQUCbhAgfydC+mFNkwGJsrDTwSajIAsfr9fcysjPV5cfEWAgY2xhtiHaHcbSuiuUyclwQChus3BvwKPayG+WPZjzOQYChqun3pZw8s9E3cQHB7tJKceAPwu2qOIfM0yQmSA6K5SYH55esM5GEzICz7FJaWlYW+rGKecrImyWwqfbmo8/RBP5CRwB4kYPerFBbz4u3ChE6hxGlOd1C5pxpbcZWJljqTYUNgBHFfGNK17ncHByg0KhFRQJBuzv13orKzR8iiAhGTMKJ158WxK57siHJfkZ/08cmYyef/eKKY2Pd94o/AlUalJVnsuu49lDEwI3RC4Gn0DIvpE4FPHm4qiP4RvJlFmuIYYC00tYKPo+lzeXR00s0YG61ltKInBPh8Ls7nfXif3wuAE02rMJVYuTIkBZ0b1IGvsDeIcMyNz4KgKkbhBP79FFnQ9a+e3JaJwV+sGb7vRAdIloImAWFiI6LiTRG6ZbBf8QA5a+trFJELslPDDWSWk7uBOzF4a7F2++jstfXNdNm6E4N7p2uCj/S+qOGO8sYnDLfxsBif20OYoAb/XYsdLxJMJidN79/m2bJg/fKu6IlYt96g1WKzcZEzuq22NGzMk+ZuaE=';
@@ -153,6 +153,18 @@ let payload={lists:null,settings:{},applied:[],updated:''};
 // minute or two after each save, and GitHub can lag a little too, so only a version not in here comes from another device.
 let known=new Set(), pushed='', version='';      // pushed: the version last known to be in the repo; version: what is on screen
 async function see(v){known.delete(v);known.add(v);await record('known',[...known].slice(-80))}
+async function sent(v){pushed=v;await see(v);await record('pushed',v)}
+// Changing the password saves the same lists again, stamped 1 ms later.
+const relocked=v=>known.has(new Date(Date.parse(v)-1).toISOString());
+// The repo has a version this browser hasn't seen, and there are changes here too. True: go on with this browser's.
+async function keepMine(remote){
+  let readable=true;try{await loadPayload(remote.blob,key)}catch{readable=false}
+  if(!readable){location.reload();throw Error('Handled')}      // the password was changed: unlock again, the changes here are kept
+  if(!relocked(remote.updated) && confirm('These lists were also changed on another device.\n\nOK: show that version. What you changed here since then is dropped.\nCancel: keep what you have here. It replaces the other version.')){
+    await adopt(remote,key);render();return false;
+  }
+  await see(remote.updated);return true;
+}
 async function pack(value){
   const iv=crypto.getRandomValues(new Uint8Array(12));
   const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify(value)));
@@ -242,47 +254,50 @@ async function commit(files,check){
     if(u.status!==422||attempt)throw Error('Saving to GitHub failed ('+u.status+').');
   }
 }
-let syncing=Promise.resolve();
+let syncing=Promise.resolve(), waiting=0;
 function sync(message,{inbox}={}){   // queued so saves go out in order
-  syncing=syncing.then(()=>pushToRepo(message,inbox)).catch(e=>{status(e.message,true);throw e});
+  waiting++;
+  syncing=syncing.catch(()=>{}).then(()=>pushToRepo(inbox)).catch(e=>{
+    if(e.message!=='Handled')status(e instanceof TypeError?'Saved in this browser. GitHub can\'t be reached right now; it will try again.':e.message,true);
+    throw e;
+  }).finally(()=>waiting--);
   return syncing;
 }
-async function pushToRepo(message,inbox){
+// changes that never reached GitHub (no connection) go out as soon as there is one
+function resend(){if(key && payload.settings.ghToken && version!==pushed && !waiting && !busy)sync().catch(()=>{})}
+addEventListener('online',resend);setInterval(resend,60000);
+async function pushToRepo(inbox){
   if(!payload.settings.ghToken){status('Edits stay in this browser · add a GitHub token on adarsharon.com/pages to sync');return}
   status('Saving to GitHub…');
   const check=async()=>{
     const current=await ghFile(DATA_PATH);
-    if(current && !known.has(current.updated)){
-      alert('These lists were changed on another device. The page will reload to show the latest version; please redo your last change.');
-      await record('updated',null);location.reload();throw Error('Reloading');
-    }
+    if(current && !known.has(current.updated) && !await keepMine(current)){status('Synced to GitHub');throw Error('Handled')}
     return current;
   };
   const current=await check();
-  const sent=version, blob=revision;                 // more edits can come in while this one is on its way
-  if(current?.updated===sent && !inbox){pushed=sent;status('Saved · synced to GitHub');return}   // went out with an earlier save
-  const files={[DATA_PATH]:{v:2,updated:sent,blob}};
+  const saving=version, blob=revision;               // more edits can come in while this one is on its way
+  if(current?.updated===saving && !inbox){await sent(saving);status('Saved · synced to GitHub');return}   // went out with an earlier save
+  const files={[DATA_PATH]:{v:2,updated:saving,blob}};
   const box=await ghFile(INBOX_PATH);
   if(!box || inbox){   // keep items that arrived meanwhile; drop the ones already applied
     files[INBOX_PATH]={v:1,publicKey:await publicKeyJwk(),items:(box?.items||[]).filter(it=>!payload.applied.includes(it.id))};
   }
   await commit(files,check);
-  pushed=sent;
+  await sent(saving);
   await record('synced',true);
-  status(version===sent?'Saved · synced to GitHub':'Saving to GitHub…');
+  status(version===saving?'Saved · synced to GitHub':'Saving to GitHub…');
 }
 // back on this tab: show what was changed elsewhere in the meantime
 async function refresh(){
   const idle=()=>!document.hidden && !busy && !dialog.open && !document.body.classList.contains('sorting') && version===pushed;
-  if(!key || !payload.settings.ghToken || !idle())return;
+  if(!key || !payload.settings.ghToken)return;
+  resend();
+  if(!idle())return;
   try{
     if(await record('lists')!==revision){location.reload();return}      // changed in another tab of this browser
     const current=await ghFile(DATA_PATH);
-    if(!current || known.has(current.updated))return;
-    const latest=await loadPayload(current.blob,key);
-    if(!idle())return;
-    await record('lists',current.blob);revision=current.blob;await record('updated',current.updated);await see(current.updated);
-    payload=latest;data=payload.lists;version=pushed=current.updated;
+    if(!current || known.has(current.updated) || !idle())return;
+    await adopt(current,key);
     render();status('Synced to GitHub');
   }catch(e){console.warn('could not check for changes',e)}
 }
@@ -335,75 +350,74 @@ async function takeToken(raw){
     if(!token||token===s.ghToken)return false;
     const before={...s};
     Object.assign(s,{ghToken:token,tokenFrom:file.updated});
-    let current;try{current=await ghFile(DATA_PATH)}catch{payload.settings=before;return false}   // that token doesn't work: keep ours
-    return !current||known.has(current.updated);
+    try{await ghFile(DATA_PATH)}catch{payload.settings=before;return false}   // that token doesn't work: keep ours
+    return true;
   }catch(e){console.warn("could not take the site's token",e);return false}
 }
 
-// the lists straight from the repo, which the public site lags behind; needs the token, which is inside the lists
-async function latestFromRepo(blobs,k){
-  for(const blob of blobs){
-    if(!blob)continue;
-    try{
-      const token=(await loadPayload(blob,k)).settings.ghToken;
-      if(!token)continue;
-      payload.settings={ghToken:token};
-      return await Promise.race([ghFile(DATA_PATH),new Promise(done=>setTimeout(done,6000,null))]);
-    }catch(e){console.warn('could not read the repo directly',e)}
-  }
-  return null;
-}
-
 async function openLists(k,raw){
+  key=k;
   revision=await record('lists');
-  const localUpdated=await record('updated')||'';
   known=new Set(await record('known')||[]);
-  let remote=await getJSON(DATA_PATH).catch(()=>null);
-  const direct=await latestFromRepo([revision,remote?.blob],k);
-  if(direct && (!remote || direct.updated>remote.updated))remote=direct;
-  let keepLocal=false;
-  if(remote && revision && !(await record('synced'))){
-    // this browser has edits that were never synced, and another browser already set up syncing
-    keepLocal=!confirm('This browser has lists that were never synced, and GitHub already has a synced copy from another browser.\n\nOK: use the synced copy.\nCancel: keep this browser\'s lists and replace the synced copy.');
-  }
-  if(keepLocal){
-    const synced=await loadPayload(remote.blob,k);
-    payload=await loadPayload(revision,k);
-    payload.settings={...synced.settings,...payload.settings};payload.applied=synced.applied;
-    key=k;pushed=remote.updated;
-    await saveLocal();
-  }else if(remote && (remote.updated>localUpdated || !(await record('synced')))){
-    payload=await loadPayload(remote.blob,k);
-    key=k;
-    await record('lists',remote.blob);revision=remote.blob;await record('updated',remote.updated);await record('synced',true);
-    version=pushed=remote.updated;
+  const localUpdated=await record('updated')||'';
+  if(revision && localUpdated && await record('synced')){      // this browser's own copy, at once; what is new comes in settle()
+    payload=await loadPayload(revision,k);version=localUpdated;pushed=await record('pushed')??version;
   }else{
-    payload=await loadPayload(revision??seed,k);
-    key=k;version=localUpdated;pushed=remote?remote.updated:'';
-    if(revision && isLegacy(revision)){
-      const migrated=await pack(payload);
-      await record('lists',migrated);
-      revision=migrated;
+    const remote=await getJSON(DATA_PATH).catch(()=>null);
+    if(remote && !(revision && !(await record('synced')) && !confirm('This browser has lists that were never synced, and GitHub already has a synced copy from another browser.\n\nOK: use the synced copy.\nCancel: keep this browser\'s lists and replace the synced copy.')))await adopt(remote,k);
+    else{
+      payload=await loadPayload(revision??seed,k);version=localUpdated;
+      if(remote){      // keep this browser's lists, with the synced copy's settings
+        const synced=await loadPayload(remote.blob,k);
+        payload.settings={...synced.settings,...payload.settings};payload.applied=synced.applied;
+        await sent(remote.updated);await saveLocal();
+      }
     }
   }
-  if(remote)await see(remote.updated);
+  if(revision && !await unpack(revision,k).then(()=>true,()=>false)){      // saved with an earlier key: lock it with the current one
+    const again=await pack(payload);await record('lists',again);revision=again;
+  }
   data=payload.lists;
   render();
   $('#app').hidden=false;
-  settle(raw,{remote,localUpdated,keepLocal}).catch(e=>status(e.message,true));
+  settle(raw).catch(e=>{if(e.message!=='Handled')status(e.message,true)});
+}
+// show this version, from the site or the repo, and keep it as this browser's copy
+async function adopt(remote,k){
+  const latest=await loadPayload(remote.blob,k);
+  await record('lists',remote.blob);revision=remote.blob;
+  await record('updated',remote.updated);await record('synced',true);await sent(remote.updated);
+  payload=latest;data=payload.lists;version=remote.updated;
+}
+// The newest version in the repo, if it can be reached within a few seconds. The public site lags behind it by a minute or two.
+async function catchUp(){      // true if the repo answered
+  if(!payload.settings.ghToken)return false;
+  const slow=new Promise(done=>setTimeout(done,4000,null));
+  const remote=await Promise.race([ghFile(DATA_PATH).catch(()=>null),slow]);
+  if(!remote)return false;
+  if(remote.updated===version)await sent(version);
+  else if(known.has(remote.updated))pushed=remote.updated;        // an earlier one of ours: this browser is ahead
+  else if(version===pushed){await adopt(remote,key);render()}
+  else if(await keepMine(remote))pushed=remote.updated;
+  return true;
 }
 // after the lists are on screen: the site's token, rows waiting in the inbox, and anything not synced yet
-async function settle(raw,{remote,localUpdated,keepLocal}){
-  // first sync from this browser, local edits newer than the repo, or new inbox items
-  const newToken=await takeToken(raw);
+async function settle(raw){
+  const content=$('#content');content.inert=true;status('Checking for changes…');      // a moment, so nothing is edited on top of an old copy
+  let newToken;
+  try{
+    const reached=await catchUp();
+    newToken=await takeToken(raw);
+    if(newToken && !reached){      // the old token had stopped working
+      const {ghToken,tokenFrom}=payload.settings;
+      await catchUp();Object.assign(payload.settings,{ghToken,tokenFrom});
+    }
+  }finally{content.inert=false}
   const newKeys=payload.settings.ghToken?await ensureInboxKeys():false;
   const added=await applyInbox();
-  const localNewer=newToken || keepLocal || (!!payload.settings.ghToken && revision && (!remote || localUpdated>remote.updated));
-  if(added||newKeys||localNewer){
-    await saveLocal();
-    render();
-    sync(added?'To-do: add '+added+' item'+(added>1?'s':'')+' from the inbox':'To-do: sync',{inbox:added||newKeys}).catch(()=>{});
-  }else status(payload.settings.ghToken?'Synced to GitHub':'Edits stay in this browser · add a GitHub token on adarsharon.com/pages to sync');
+  if(added||newKeys||newToken){await saveLocal();render()}
+  if(payload.settings.ghToken && version && version!==pushed)await sync('',{inbox:added||newKeys});
+  else status(payload.settings.ghToken?'Synced to GitHub':'Edits stay in this browser · add a GitHub token on adarsharon.com/pages to sync');
 }
 const dialog=$('#editDlg');
 let stored=true;

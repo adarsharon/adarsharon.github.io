@@ -7,11 +7,11 @@
 <meta name="referrer" content="no-referrer">
 <title>Running</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://intervals.icu" crossorigin>
 <link rel="preconnect" href="https://api.github.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=EB+Garamond:ital,wght@0,400;0,500;1,400;1,500&display=swap" rel="stylesheet">
+<link rel="preload" href="/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/eb-garamond-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts/fonts.css?v=1">
 <style>
 :root {
   --paper: #f8f7f3; --paper-dark: #f1efe9; --white: #fffefa;
@@ -353,7 +353,7 @@ dialog.sheet h3 { font: 600 13px var(--sans); color: var(--green); margin: 18px 
 </dialog>
 
 
-<script src="/tools/site-lock.js?v=3"></script>
+<script src="/tools/site-lock.js?v=4"></script>
 <script>
 "use strict";
 /* adarsharon.com/running — private running log.
@@ -369,7 +369,7 @@ const DETAIL_V = 2;              // bump to re-fetch run details after a change 
 const LS_CACHE = "running:cache";
 const $ = id => document.getElementById(id);
 const DAY = 86400000;
-const TODAY = new Date(); TODAY.setHours(0, 0, 0, 0);
+let TODAY = new Date(); TODAY.setHours(0, 0, 0, 0);
 
 /* ---------------- crypto ---------------- */
 const enc = new TextEncoder(), dec = new TextDecoder();
@@ -393,6 +393,7 @@ let CORE = null;          // core.json as stored (plaintext header + wraps + sea
 let YEARS = {};           // year -> stored year file
 let DEK = null;
 let DATA = null;          // { settings, races, history, hrZones, runs: {id: run} }
+const SEEN = new Set();   // versions of the data this tab has loaded or saved: any other one in the repo comes from another device
 let SAVED = {};           // path -> JSON of the plaintext last saved/loaded, to save only what changed
 let runs = [], byDay = {}, races = [], views = [], current = null, month = new Date(TODAY.getFullYear(), TODAY.getMonth(), 1);
 
@@ -414,7 +415,7 @@ async function loadFiles() {
   const core = await getJSON(`${DIR}/core.json`), cache = store.get(LS_CACHE);
   // right after a save, GitHub Pages can take a minute to serve the new files; use whichever copy is newer
   if (cache && cache.core && (!core || (cache.core.updated || "") > (core.updated || ""))) { CORE = cache.core; YEARS = cache.years || {}; }
-  else if (core) { CORE = core; YEARS = {}; }
+  else if (core) { CORE = core; YEARS = cache && cache.core && cache.core.updated === core.updated && cache.core.keyId === core.keyId ? cache.years || {} : {}; }
   if (CORE) {
     const missing = (CORE.years || []).filter(y => !YEARS[y]);
     const got = await Promise.all(missing.map(y => getJSON(`${DIR}/${y}.json`)));
@@ -422,17 +423,49 @@ async function loadFiles() {
   }
 }
 
-async function decryptAll() {
-  const core = await open_(CORE, DEK);
+async function decryptAll(loaded = [CORE, YEARS]) {
+  const [CORE_, YEARS_] = loaded;
+  const core = await open_(CORE_, DEK);
   const runsAll = {};
-  for (const y of CORE.years || []) {
-    if (!YEARS[y]) throw new Error(`The ${y} file couldn't be loaded. Reload the page.`);
-    const yd = await open_(YEARS[y], DEK);
+  for (const y of CORE_.years || []) {
+    if (!YEARS_[y]) throw new Error(`The ${y} file couldn't be loaded. Reload the page.`);
+    const yd = await open_(YEARS_[y], DEK);
     Object.assign(runsAll, yd.runs || {});
   }
+  CORE = CORE_; YEARS = YEARS_; SEEN.add(CORE.updated);
   DATA = { ...core, runs: runsAll };
   SAVED = snapshotFiles();
+  store.set(LS_CACHE, { core: CORE, years: YEARS });      // the next visit downloads only what changed
 }
+// The data as it is in the repo right now; the public site lags behind it by a minute or two.
+async function repoFile(path) {
+  const r = await gh(`/contents/${path}?ref=${BRANCH}&t=${Date.now()}`);
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(`Couldn't read the repository (${r.status}).`);
+  return JSON.parse(dec.decode(unb64((await r.json()).content.replace(/\n/g, ""))));
+}
+// Before anything is changed: take over what was saved on another device, so that saving here doesn't undo it.
+async function catchUp() {
+  const core = await repoFile(`${DIR}/core.json`);
+  if (!core) return false;
+  if (core.keyId !== CORE.keyId) throw new Error("The password was changed since this tab was opened. Reload the page, then make this change again.");
+  if (SEEN.has(core.updated)) { if (core.updated === CORE.updated) CORE.wraps = core.wraps; return false; }
+  const years = {};
+  await Promise.all((core.years || []).map(async y => { years[y] = await repoFile(`${DIR}/${y}.json`); }));
+  await decryptAll([core, years]);
+  DATA.runs ||= {}; DATA.races ||= []; DATA.history ||= []; DATA.settings ||= {};
+  return true;
+}
+// back on this tab: a new day may have started, and there may be changes from another device
+async function refreshTab() {
+  if (document.hidden || !DATA || $("updateBtn").disabled || document.querySelector("dialog[open]")) return;
+  const day = new Date(); day.setHours(0, 0, 0, 0);
+  const newDay = +day !== +TODAY; if (newDay) TODAY = day;
+  let changed = false;
+  try { await following; if (DATA.settings.ghToken) changed = await catchUp(); } catch (e) { console.warn("could not check for changes", e); }
+  if ((newDay || changed) && !document.querySelector("dialog[open]")) { rebuild(); render(false); idleStatus(); }
+}
+document.addEventListener("visibilitychange", refreshTab);
 
 /* ---------------- files and saving ---------------- */
 const yearOf = r => (r.start || "").slice(0, 4);
@@ -450,8 +483,9 @@ async function gh(path, opts = {}) {
   return r;
 }
 // one commit with several files: blobs inline in a new tree, a commit on top of main, then move main to it
-async function commitFiles(files, removals, message) {
+async function commitFiles(files, removals) {
   for (let attempt = 0; attempt < 2; attempt++) {
+    if (attempt) { const c = await repoFile(`${DIR}/core.json`); if (c && !SEEN.has(c.updated)) throw new Error("Another device saved at the same moment. Please try again."); }
     const ref = await gh(`/git/ref/heads/${BRANCH}`); if (!ref.ok) throw new Error(`Couldn't read the repository (${ref.status}).`);
     const head = (await ref.json()).object.sha;
     const cm = await gh(`/git/commits/${head}`); const baseTree = (await cm.json()).tree.sha;
@@ -466,13 +500,13 @@ async function commitFiles(files, removals, message) {
     if (u.status !== 422 || attempt) throw new Error(`Saving to GitHub failed (${u.status}).`);   // 422: main moved meanwhile, try again on top of it
   }
 }
-// save whatever changed since the last save; `force` lists paths to write even if unchanged
-async function save(message, { force = [], removals = [] } = {}) {
+// save whatever changed since the last save (call catchUp() before making the change)
+async function save() {
   if (!DATA.settings || !DATA.settings.ghToken) throw new Error("No GitHub token yet. Add one at the bottom of adarsharon.com/pages, then reload this page.");
   const plain = plainFiles(), now = new Date().toISOString();
-  const changed = Object.keys(plain).filter(p => force.includes(p) || SAVED[p] !== JSON.stringify(plain[p]));
+  const changed = Object.keys(plain).filter(p => SAVED[p] !== JSON.stringify(plain[p]));
   const gone = Object.keys(SAVED).filter(p => !plain[p]);
-  if (!changed.length && !gone.length && !removals.length) return false;
+  if (!changed.length && !gone.length) return false;
   const corePath = `${DIR}/core.json`;
   if (!changed.includes(corePath)) changed.push(corePath);      // core carries the year list and the timestamp
   const years = Object.keys(plain).filter(p => p !== corePath).map(p => +p.match(/(\d{4})\.json$/)[1]).sort();
@@ -483,13 +517,10 @@ async function save(message, { force = [], removals = [] } = {}) {
     out[p] = newYears[y] = { v: 2, year: y, updated: now, ...(await seal(plain[p], DEK)) };
   }
   for (const p of gone) delete newYears[+p.match(/(\d{4})\.json$/)[1]];
-  const cur = await repoCore();
-  if (cur && cur.keyId !== CORE.keyId && !removals.length) throw new Error("The password was changed since this tab was opened. Reload the page, then make this change again.");
-  if (cur && cur.keyId === CORE.keyId && cur.wraps) CORE.wraps = cur.wraps;
   const newCore = { ...CORE, v: 2, updated: now, years, ...(await seal(plain[corePath], DEK)) };
   out[corePath] = newCore;
-  await commitFiles(out, gone.concat(removals), message);
-  CORE = newCore; YEARS = newYears;
+  await commitFiles(out, gone);
+  SEEN.add(now); CORE = newCore; YEARS = newYears;
   for (const p of changed) SAVED[p] = JSON.stringify(plain[p]);
   for (const p of gone) delete SAVED[p];
   store.set(LS_CACHE, { core: CORE, years: YEARS });
@@ -506,16 +537,10 @@ async function takeToken(raw) {
     if (!token || token === s.ghToken) return;
     const before = { ...s };
     Object.assign(s, { ghToken: token, tokenFrom: file.updated });
-    let cur;
-    try { cur = await repoCore(); if (!cur) throw 0; } catch { DATA.settings = before; return; }      // that token doesn't work: keep ours
-    if (cur.updated === CORE.updated) await save();                         // otherwise this tab is behind the repo; the token goes in with the next save
+    try { await catchUp(); } catch (e) { DATA.settings = before; console.warn("the site's token doesn't work here", e); return; }      // keep ours
+    if (DATA.settings !== s) Object.assign(DATA.settings, { ghToken: token, tokenFrom: file.updated });
+    await save(); rebuild(); render(false);
   } catch (e) { console.warn("could not take the site's token", e); }
-}
-async function repoCore() {      // core.json as it is in the repo now (the site can lag a minute behind)
-  const r = await gh(`/contents/${DIR}/core.json?ref=${BRANCH}&t=${Date.now()}`);
-  if (r.status === 404) return null;
-  if (!r.ok) throw new Error(`Couldn't read the repository (${r.status}).`);
-  return JSON.parse(dec.decode(unb64((await r.json()).content.replace(/\n/g, ""))));
 }
 
 /* ---------------- intervals.icu sync ---------------- */
@@ -575,12 +600,13 @@ async function fetchDetail(r) {
 }
 async function update() {
   await following;
-  const s = DATA.settings || {};
+  let s = DATA.settings || {};
   if (!s.apiKey || !s.athleteId) { openSettings(); setStatus("Add your intervals.icu details first.", "err"); return; }
   if (!s.ghToken) { setStatus("No GitHub token yet. Add one at the bottom of adarsharon.com/pages, then reload this page.", "err"); return; }
   const btn = $("updateBtn"); btn.disabled = true; btn.classList.add("busy");
   try {
     setStatus("Checking intervals.icu…");
+    if (await catchUp()) s = DATA.settings;
     const oldZones = JSON.stringify(DATA.hrZones || null);
     try {
       const ar = await fetch(`https://intervals.icu/api/v1/athlete/${encodeURIComponent(s.athleteId)}`, { headers: icuHeaders() });
@@ -609,11 +635,14 @@ async function update() {
     let done = 0;
     const worker = async () => { while (need.length) { const r = need.shift(); const d = await fetchDetail(r); r.detailTries = (r.detailTries || 0) + 1; if (d) r.detail = d; done++; setStatus(`Fetching run details… ${done}`); } };
     await Promise.all([worker(), worker(), worker()]);
-    const runsChanged = Object.keys(plainFiles()).some(p => !p.endsWith("core.json") && SAVED[p] !== JSON.stringify(plainFiles()[p]));
+    const now = snapshotFiles(), runsChanged = Object.keys(now).some(p => !p.endsWith("core.json") && SAVED[p] !== now[p]);
     if (!runsChanged && !zonesChanged) { setStatus("Up to date · no new runs", "ok"); return; }   // nothing changed: don't commit
-    s.lastSync = new Date().toISOString();
     setStatus("Saving…");
-    await save(added ? `Running data: ${added} new run${added > 1 ? "s" : ""}` : zonesChanged ? "Running data: new heart-rate zones" : "Running data: refresh");
+    // fetching can take a while: if another device saved in the meantime, put these runs on top of that
+    const fetched = DATA.runs, zones = DATA.hrZones;
+    if (await catchUp()) { for (const a of list) DATA.runs[a.id] = fetched[a.id]; if (zonesChanged) DATA.hrZones = zones; }
+    DATA.settings.lastSync = new Date().toISOString();
+    await save();
     rebuild(); render(false);
     setStatus((added ? `Added ${added} new run${added > 1 ? "s" : ""}` : zonesChanged ? "Heart-rate zones updated" : "Updated") + " · saved", "ok");
   } catch (e) { setStatus(e.message || "Update failed.", "err"); }
@@ -899,8 +928,10 @@ $("setupForm").addEventListener("submit", async e => {
   const athlete = $("setAthlete").value.trim(), apiKey = $("setApiKey").value.trim();
   if (athlete && !/^i?\d+$/.test(athlete)) { err.textContent = "The athlete ID looks like i123456."; return; }
   $("setupSave").disabled = true; $("setupSave").textContent = "Saving…"; err.textContent = "";
-  const before = { settings: { ...(DATA.settings || {}) } };
+  let before = { settings: { ...(DATA.settings || {}) } };
   try {
+    await following;
+    if (await catchUp()) { before = { settings: { ...DATA.settings } }; rebuild(); render(false); }
     DATA.settings = { ...(DATA.settings || {}), athleteId: athlete, apiKey };
     const saved = await save();
     $("setupDlg").close();
@@ -924,12 +955,14 @@ function openRace(id) {
 }
 $("addRaceBtn").onclick = () => openRace(null);
 $("raceCancel").onclick = () => $("raceDlg").close();
-async function saveWith(mutate, message, errEl, btn) {
-  const snapshot = JSON.stringify({ races: DATA.races, history: DATA.history });
+async function saveWith(mutate, errEl, btn) {
   btn.disabled = true; errEl.textContent = "";
-  await following;
-  try { mutate(); await save(message); rebuild(); render(false); idleStatus(); return true; }
-  catch (ex) { const s = JSON.parse(snapshot); DATA.races = s.races; DATA.history = s.history; errEl.textContent = ex.message || "Saving failed."; return false; }
+  let snapshot = JSON.stringify({ races: DATA.races, history: DATA.history });
+  try {
+    await following;
+    if (await catchUp()) snapshot = JSON.stringify({ races: DATA.races, history: DATA.history });
+    mutate(); await save(); rebuild(); render(false); idleStatus(); return true;
+  } catch (ex) { const s = JSON.parse(snapshot); DATA.races = s.races; DATA.history = s.history; errEl.textContent = ex.message || "Saving failed."; return false; }
   finally { btn.disabled = false; }
 }
 $("raceForm").addEventListener("submit", async e => {
@@ -937,13 +970,12 @@ $("raceForm").addEventListener("submit", async e => {
   const v = { name: $("raceName").value.trim(), distance: $("raceDist").value.trim(), result: $("raceResult").value.trim() || undefined, raceDate: $("raceDate").value, start: $("raceStart").value };
   if (v.start > v.raceDate) { $("raceError").textContent = "Training has to start before race day."; return; }
   const id = editingRace || (v.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "-" + v.raceDate.slice(0, 4));
-  const ok = await saveWith(() => { DATA.races = (DATA.races || []).filter(r => r.id !== id).concat([{ id, ...v }]); },
-    `Running page: ${editingRace ? "edit" : "add"} race ${v.name}`, $("raceError"), $("raceSave"));
+  const ok = await saveWith(() => { DATA.races = (DATA.races || []).filter(r => r.id !== id).concat([{ id, ...v }]); }, $("raceError"), $("raceSave"));
   if (ok) { current = id; rebuild(); render(true); $("raceDlg").close(); }
 });
 $("raceDelete").onclick = async () => {
   if (!editingRace || !confirm("Remove this race? Its runs stay in All runs.")) return;
-  const ok = await saveWith(() => { DATA.races = DATA.races.filter(r => r.id !== editingRace); }, "Running page: remove race", $("raceError"), $("raceDelete"));
+  const ok = await saveWith(() => { DATA.races = DATA.races.filter(r => r.id !== editingRace); }, $("raceError"), $("raceDelete"));
   if (ok) { $("raceDlg").close(); current = null; rebuild(); render(true); }
 };
 function openHist() { ["histName", "histDate", "histKm", "histTime", "histNotes"].forEach(i => $(i).value = ""); $("histError").textContent = ""; $("histDlg").showModal(); }
@@ -951,7 +983,7 @@ $("histCancel").onclick = () => $("histDlg").close();
 $("histForm").addEventListener("submit", async e => {
   e.preventDefault();
   const h = { date: $("histDate").value, name: $("histName").value.trim(), km: +$("histKm").value, time: $("histTime").value.trim(), notes: $("histNotes").value.trim() };
-  const ok = await saveWith(() => { DATA.history = (DATA.history || []).concat([h]); }, `Running page: add result ${h.name}`, $("histError"), $("histSave"));
+  const ok = await saveWith(() => { DATA.history = (DATA.history || []).concat([h]); }, $("histError"), $("histSave"));
   if (ok) $("histDlg").close();
 });
 
@@ -993,7 +1025,7 @@ function openApp() {
     open: async raw => {
       try { await decryptAll(); } catch (e) { console.error(e); throw new Error("Your data couldn't be loaded (" + (e.message || e) + ")." + reload); }
       try { openApp(); } catch (e) { console.error(e); $("app").hidden = true; throw new Error("The page hit an error while drawing (" + (e.message || e) + ")." + reload); }
-      following = takeToken(raw);
+      following = takeToken(raw); following.then(refreshTab);
     },
   });
 })();

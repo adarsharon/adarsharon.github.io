@@ -139,10 +139,6 @@ button:focus-visible {
 .site-nav .nav-contact::after {
   display: none;
 }
-.site-nav .nav-contact span {
-  margin-left: 10px;
-  color: var(--orange);
-}
 .site-nav .nav-contact:hover {
   background: var(--ink);
   border-color: var(--ink);
@@ -227,19 +223,11 @@ button:focus-visible {
 .button-dark:hover {
   background: #3d595a;
 }
-.button span {
-  font-size: 17px;
-  font-weight: 400;
-}
 .text-link {
   font-weight: 700;
   display: inline-flex;
   align-items: center;
   gap: 15px;
-}
-.text-link span {
-  color: var(--orange);
-  font-size: 15px;
 }
 .text-link:hover {
   color: var(--orange);
@@ -296,19 +284,6 @@ button:focus-visible {
   border-color: #a9b6af;
   transform: translateY(-5px);
 }
-.feature-upper {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  color: var(--muted);
-  font-family: var(--serif);
-  font-size: 24px;
-}
-.feature-icon {
-  font-family: var(--sans);
-  font-size: 19px;
-  color: var(--orange);
-}
 .card-kicker {
   text-transform: uppercase;
   color: var(--orange-text);
@@ -356,10 +331,6 @@ button:focus-visible {
 .underline-link:hover {
   color: var(--orange);
 }
-.underline-link span {
-  font-size: 17px;
-  font-weight: 400;
-}
 .contact-section {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -389,10 +360,6 @@ button:focus-visible {
   border-bottom: 1px solid #a2b4ac;
   padding-bottom: 5px;
   white-space: nowrap;
-}
-.email-link span {
-  font: 400 20px var(--sans);
-  color: var(--orange);
 }
 .email-link:hover {
   color: var(--orange);
@@ -1147,10 +1114,8 @@ html.motion .reveal.is-visible {
 .hero-b-facts dt {font-size:13px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
 .hero-b-facts dd {margin:0}
 .hero-b-cv {font-family:var(--serif);font-size:22px;letter-spacing:-.01em;color:var(--ink);text-decoration:underline;text-decoration-color:#9fb0a8;text-decoration-thickness:1px;text-underline-offset:6px}
-.hero-b-cv span {color:var(--orange);font-family:var(--sans);font-size:16px;display:inline-block;text-decoration:none}
 .hero-b-cv:hover {color:var(--orange);text-decoration-color:var(--orange)}
 .hero-b-links {display:flex;flex-wrap:wrap;gap:8px 28px;font-size:13px;font-weight:700}
-.hero-b-links a span {color:var(--orange);font-weight:400}
 .hero-b-links a:hover {color:var(--orange)}
 /* Research heading sits directly above the cards (no intro paragraph) */
 .home .intro-section {padding-bottom:40px}

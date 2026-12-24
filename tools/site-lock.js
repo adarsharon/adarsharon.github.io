@@ -122,6 +122,9 @@
     const constant = n => { const m = html.match(new RegExp("const " + n + "='([^']+)'")); if (!m) throw Error("The to-do page has changed in a way this doesn't expect. Nothing was changed."); return m[1]; };
     const pSalt = un(constant("seed")).slice(0, 16), pOldRaw = await oldKey(pSalt, ITER), pOld = await aes(pOldRaw);
     const unpack = async b => { b = un(b); return JSON.parse(text(await open(pOld, b.slice(16, 28), b.slice(28)))); };
+    const unpackAny = async (blob, earlier) => {      // a device with an old copy may have saved it with an earlier key
+      try { return await unpack(blob); } catch (e) { const b = un(blob); for (const raw of earlier) try { return JSON.parse(text(await open(await aes(un(raw)), b.slice(16, 28), b.slice(28)))); } catch {} throw e; }
+    };
     const pack = async v => { const x = await seal(newKey, utf8(JSON.stringify(v))), o = new Uint8Array(28 + x.ct.length); o.set(salt); o.set(x.iv, 16); o.set(x.ct, 28); return b64(o); };
     await attempt("The to-do page opens with a different password. Nothing was changed.", async () => {
       const before = [].concat(await unpack(constant("wrappedPreviousKey")));
@@ -129,7 +132,7 @@
       for (const [n, v] of Object.entries(next)) html = once(html, `const ${n}='${constant(n)}'`, `const ${n}='${await pack(v)}'`);
       out[TODO] = html;
       const plan = await read(LISTS);
-      if (plan != null) { const d = JSON.parse(plan), p = await unpack(d.blob); if (!Array.isArray(p)) p.updated = later(d.updated); out[LISTS] = JSON.stringify({ ...d, updated: later(d.updated), blob: await pack(p) }); }
+      if (plan != null) { const d = JSON.parse(plan), p = await unpackAny(d.blob, before); if (!Array.isArray(p)) p.updated = later(d.updated); out[LISTS] = JSON.stringify({ ...d, updated: later(d.updated), blob: await pack(p) }); }
     });
 
     // the running page: a new data key, so every file is sealed again and nothing the old password opened opens the new files
