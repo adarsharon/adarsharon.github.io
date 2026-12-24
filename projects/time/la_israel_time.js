@@ -1,5 +1,8 @@
 /*
- * LA <-> Israel time converter: adarsharon.com/time
+ * LA <-> Israel (or Japan, ...) time converter: adarsharon.com/time
+ *
+ * Clicking the name of the other place, in the title or in its box, switches to another one from
+ * PLACES below; the browser remembers the choice.
  *
  * Runs in the browser. Changing the time (or the date) in either city updates the
  * other one at once; the date is read in the city you set last. The browser's
@@ -16,13 +19,19 @@
 "use strict";
 
 const LA = "America/Los_Angeles";
-const IL = "Asia/Jerusalem";
+// The places to choose from, in this order. To add one, add a line: any key, the name to show, its IANA
+// time zone, and the abbreviations for its UTC offsets in minutes (without them the page writes e.g. UTC+8).
+const PLACES = {
+  il: { name: "Israel", tz: "Asia/Jerusalem", abbrev: { 120: "IST", 180: "IDT" } },
+  jp: { name: "Japan", tz: "Asia/Tokyo", abbrev: { 540: "JST" } },
+};
+const PLACE_KEY = "time-place";   // where the browser remembers the choice
 const HOURS = Array.from({ length: 24 }, (_, h) => String(h).padStart(2, "0"));
 const MINUTES = ["00", "15", "30", "45"];
 const ABBREV = {  // same abbreviations as Python's zoneinfo
   [LA]: { "-480": "PST", "-420": "PDT" },
-  [IL]: { "120": "IST", "180": "IDT" },
 };
+for (const p of Object.values(PLACES)) ABBREV[p.tz] = p.abbrev || {};
 const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const pad2 = (n) => String(n).padStart(2, "0");
@@ -53,7 +62,9 @@ function wallToInstant(tz, y, mo, d, h, mi) {
 }
 function abbrev(tz, offsetMs) {
   const key = String(Math.round(offsetMs / 60000));
-  return (ABBREV[tz] && ABBREV[tz][key]) || "UTC" + (offsetMs >= 0 ? "+" : "") + offsetMs / 3600000;
+  if (ABBREV[tz] && ABBREV[tz][key]) return ABBREV[tz][key];
+  const min = Math.abs(Math.round(offsetMs / 60000));
+  return "UTC" + (offsetMs >= 0 ? "+" : "-") + Math.floor(min / 60) + (min % 60 ? ":" + pad2(min % 60) : "");
 }
 function dateLabel(y, mo, d) {  // "%a %d %b %Y"
   return WD[new Date(Date.UTC(y, mo - 1, d)).getUTCDay()] + " " + pad2(d) + " " + MON[mo - 1] + " " + y;
@@ -81,7 +92,8 @@ function convert(dayStr, h, m, src, dst) {
 
 const WORK_HOURS = [9, 18];   // local working hours: from 9:00 until 18:00
 const AWAKE_HOURS = [7, 22];  // local hours that are fine for a call: from 7:00 until 22:00
-const CITY = { la: { tz: LA, name: "Los Angeles", short: "LA" }, il: { tz: IL, name: "Israel", short: "Israel" } };
+// "la" and "to": the two sides of the page. "to" is the place chosen from PLACES.
+const CITY = { la: { tz: LA, name: "Los Angeles" }, to: PLACES.il };
 
 function nowLabel(tz) {  // "%a %H:%M"
   const w = wallParts(tz, Date.now());
@@ -100,34 +112,34 @@ function stripColumns(dayStr, fromKey) {
   const cols = [];
   for (let h = 0; h < 24; h++) {
     const ms = wallToInstant(CITY[fromKey].tz, y, mo, d, h, 0).ms;
-    cols.push({ fromHour: h, ms, la: wallParts(LA, ms).h, il: wallParts(IL, ms).h });
+    cols.push({ fromHour: h, ms, la: wallParts(LA, ms).h, to: wallParts(CITY.to.tz, ms).h });
   }
   return cols;
 }
 // Runs of consecutive columns where both cities are within AWAKE_HOURS (or, with
-// kind = "work", within WORK_HOURS), as [{la: [start, end], il: [start, end]}].
+// kind = "work", within WORK_HOURS), as [{la: [start, end], to: [start, end]}].
 function overlapRuns(cols, kind = "awake") {
   const ok = (h) => (kind === "work" ? hourKind(h) === "work" : hourKind(h) !== "night");
   const runs = [];
   let start = null;
   cols.forEach((c, i) => {
-    const both = ok(c.la) && ok(c.il);
+    const both = ok(c.la) && ok(c.to);
     if (both && start === null) start = i;
     if ((!both || i === cols.length - 1) && start !== null) {
       const end = both ? i : i - 1;
-      runs.push({ la: [cols[start].la, (cols[end].la + 1) % 24], il: [cols[start].il, (cols[end].il + 1) % 24] });
+      runs.push({ la: [cols[start].la, (cols[end].la + 1) % 24], to: [cols[start].to, (cols[end].to + 1) % 24] });
       start = null;
     }
   });
   return runs;
 }
 const hh = (h) => pad2(h) + ":00";
-function runText(r) { return "LA " + hh(r.la[0]) + "–" + hh(r.la[1]) + " = Israel " + hh(r.il[0]) + "–" + hh(r.il[1]); }
+function runText(r) { return "LA " + hh(r.la[0]) + "–" + hh(r.la[1]) + " = " + CITY.to.name + " " + hh(r.to[0]) + "–" + hh(r.to[1]); }
 
 // --- page ---------------------------------------------------------------------
 function setup() {
   const $ = (id) => document.getElementById(id);
-  for (const key of ["la", "il"]) {
+  for (const key of ["la", "to"]) {
     $(key + "_h").innerHTML = HOURS.map((h) => '<option value="' + h + '">' + h + "</option>").join("");
     $(key + "_m").innerHTML = MINUTES.map((m) => '<option value="' + m + '">' + m + "</option>").join("");
   }
@@ -141,7 +153,7 @@ function setup() {
   $("la_m").value = pad2(Math.floor(w0.mi / 15) * 15);
 
   function update() {
-    const other = from === "la" ? "il" : "la";
+    const other = from === "la" ? "to" : "la";
     $("day_label").textContent = "Date in " + CITY[from].name;
     $("err").textContent = "";
     try {
@@ -165,13 +177,13 @@ function setup() {
     const cell = (c, key) => {
       const h = c[key];
       return '<button type="button" class="cell ' + hourKind(h) + (c.fromHour === selHour ? " sel" : "") +
-        (c.fromHour % 3 === 0 ? " tick" : "") + '" data-h="' + c.fromHour + '" title="LA ' + hh(c.la) + " · Israel " + hh(c.il) + '">' + pad2(h) + "</button>";
+        (c.fromHour % 3 === 0 ? " tick" : "") + '" data-h="' + c.fromHour + '" title="LA ' + hh(c.la) + " · " + CITY.to.name + " " + hh(c.to) + '">' + pad2(h) + "</button>";
     };
-    const bar = (c) => '<span class="both' + (hourKind(c.la) !== "night" && hourKind(c.il) !== "night" ? " on" : "") + '"></span>';
+    const bar = (c) => '<span class="both' + (hourKind(c.la) !== "night" && hourKind(c.to) !== "night" ? " on" : "") + '"></span>';
     $("strip_grid").innerHTML =
       '<span class="strip-label">LA</span>' + cols.map((c) => cell(c, "la")).join("") +
       "<span></span>" + cols.map(bar).join("") +
-      '<span class="strip-label">Israel</span>' + cols.map((c) => cell(c, "il")).join("");
+      '<span class="strip-label">' + CITY.to.name + '</span>' + cols.map((c) => cell(c, "to")).join("");
     const work = overlapRuns(cols, "work"), awake = overlapRuns(cols, "awake");
     $("overlap").textContent = work.length
       ? "Working hours overlap: " + work.map(runText).join("; ") + "."
@@ -186,7 +198,7 @@ function setup() {
     }
     update();
   }
-  for (const city of ["la", "il"]) {
+  for (const city of ["la", "to"]) {
     for (const part of ["_h", "_m"]) $(city + part).addEventListener("change", () => edited(city));
   }
   $("day").addEventListener("change", update);
@@ -205,13 +217,38 @@ function setup() {
     update();
   });
 
-  const showNow = () => { $("now_la").textContent = nowLabel(LA); $("now_il").textContent = nowLabel(IL); };
-  showNow();
+  const showNow = () => { $("now_la").textContent = nowLabel(LA); $("now_to").textContent = nowLabel(CITY.to.tz); };
   setInterval(showNow, 20000);
-  update();
+
+  // The other place: its name in the title and in its box are menus.
+  const menus = [...document.querySelectorAll("select.place")];
+  function setPlace(key) {
+    if (from === "to") {   // LA keeps the time it shows; the new place follows
+      $("day").value = isoDay(wallParts(LA, currentMs === null ? Date.now() : currentMs));
+      from = "la";
+    }
+    CITY.to = PLACES[key];
+    menus.forEach((m) => { m.value = key; });
+    document.querySelectorAll(".place-name").forEach((el) => { el.textContent = CITY.to.name; });
+    document.title = "LA ↔ " + CITY.to.name + " time";
+    $("to_h").setAttribute("aria-label", CITY.to.name + " hour");
+    $("to_m").setAttribute("aria-label", CITY.to.name + " minutes");
+    showNow();
+    update();
+  }
+  for (const m of menus) {
+    m.innerHTML = Object.entries(PLACES).map(([k, p]) => '<option value="' + k + '">' + p.name + "</option>").join("");
+    m.addEventListener("change", () => {
+      try { localStorage.setItem(PLACE_KEY, m.value); } catch (_) { /* private mode etc. */ }
+      setPlace(m.value);
+    });
+  }
+  let saved = null;
+  try { saved = localStorage.getItem(PLACE_KEY); } catch (_) { /* private mode etc. */ }
+  setPlace(Object.hasOwn(PLACES, saved || "") ? saved : Object.keys(PLACES)[0]);
 }
 
-if (typeof module !== "undefined" && module.exports) module.exports = { convert, wallToInstant, nowLabel, stripColumns, overlapRuns, hourKind };
+if (typeof module !== "undefined" && module.exports) module.exports = { convert, wallToInstant, nowLabel, stripColumns, overlapRuns, hourKind, abbrev, PLACES, CITY };
 if (typeof document !== "undefined") {
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", setup);
   else setup();

@@ -37,6 +37,14 @@ permalink: /time/
  .now-btn:hover{border-color:#ad6a49;color:#a16244}
  .city{margin-top:16px;padding:14px 16px 12px;border:1px solid #dbdfda;background:#fffefa}
  .city h2{font:500 1.2em var(--serif);margin:0 0 8px}
+ /* the other place's name: an invisible menu lies over the word */
+ .pick{position:relative;display:inline-block;cursor:pointer}
+ .pick .place-name{text-decoration:underline dotted #a9b8b1 2px;text-underline-offset:.16em}
+ .pick:hover .place-name{color:#a16244;text-decoration-color:#ad6a49}
+ .pick:focus-within .place-name{outline:2px solid #ad6a49;outline-offset:3px}
+ .pick .place{position:absolute;inset:-4px -22px -4px 0;width:auto;height:auto;padding:0;margin:0;border:0;opacity:0;font-size:16px;cursor:pointer}
+ h1 .pick .place{right:0}
+ .caret{margin-left:7px;color:#ad6a49;vertical-align:3px;pointer-events:none}
  .row{display:flex;align-items:center;gap:8px}
  .colon{font-size:1.5em;font-weight:700;color:#646f6d}
  .note{color:#646f6d;font-size:.75em;margin-top:8px;min-height:1.2em}
@@ -70,11 +78,11 @@ permalink: /time/
 </style></head><body>
 <div class="card">
 <a class="eyebrow" href="/"><span class="eyebrow-line"></span>adarsharon.com</a>
-<h1>LA &harr; Israel<span class="period">.</span></h1>
+<h1>LA &harr; <span class="pick"><span class="place-name">Israel</span><select class="place" aria-label="Change the other place"></select></span><span class="period">.</span></h1>
 <div class="sub">Time converter</div>
 <div class="now">
  <div>Now in LA<b id="now_la"></b></div>
- <div>Now in Israel<b id="now_il"></b></div>
+ <div>Now in <span class="place-name">Israel</span><b id="now_to"></b></div>
 </div>
 <form onsubmit="return false">
  <div class="field-label" id="day_label">Date in Los Angeles</div>
@@ -90,13 +98,13 @@ permalink: /time/
   <div class="note" id="la_note"></div>
  </div>
  <div class="city">
-  <h2>Israel</h2>
+  <h2><span class="pick"><span class="place-name">Israel</span><select class="place" aria-label="Change the other place"></select></span><svg class="caret" viewBox="0 0 10 6" width="10" height="6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></h2>
   <div class="row">
-   <select id="il_h" aria-label="Israel hour"></select>
+   <select id="to_h" aria-label="Israel hour"></select>
    <span class="colon">:</span>
-   <select id="il_m" aria-label="Israel minutes"></select>
+   <select id="to_m" aria-label="Israel minutes"></select>
   </div>
-  <div class="note" id="il_note"></div>
+  <div class="note" id="to_note"></div>
  </div>
 </form>
 <p class="err" id="err"></p>
@@ -107,5 +115,5 @@ permalink: /time/
  <p class="overlap" id="overlap"></p>
 </div>
 </div>
-<script src="/projects/time/la_israel_time.js?v=2"></script>
+<script src="/projects/time/la_israel_time.js?v=3"></script>
 </body></html>
