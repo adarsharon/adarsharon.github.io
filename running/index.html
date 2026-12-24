@@ -36,7 +36,7 @@ a { color: inherit; }
 .menu-btn span, .menu-btn span::before, .menu-btn span::after { display: block; width: 16px; height: 1.5px; background: var(--white); position: relative; content: ""; }
 .menu-btn span::before { position: absolute; top: -5px; } .menu-btn span::after { position: absolute; top: 5px; }
 .brand { font: 500 22px/1 var(--serif); text-decoration: none; white-space: nowrap; }
-.brand small { font: 400 13px var(--sans); color: #b9c6c1; margin-left: 8px; }
+.here { font: 400 15px/1 var(--sans); color: #d5ddd9; white-space: nowrap; margin-left: -6px; }
 .spacer { flex: 1; }
 .updated { font-size: 13px; color: #b9c6c1; white-space: nowrap; }
 .update-btn { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--orange); background: var(--orange); color: var(--white); padding: 8px 15px; font-weight: 600; font-size: 13px; cursor: pointer; flex: none; }
@@ -169,8 +169,12 @@ td .tm { font-size: 11px; font-weight: 600; color: var(--green); background: var
   .day, .wk { padding: 6px 5px 8px; }
 }
 @media (max-width: 760px) {
-  .updated, .brand small { display: none; }
-  .topbar { padding: 0 12px; gap: 10px; }
+  .updated { display: none; }
+  .topbar { height: 52px; padding: 0 12px; gap: 9px; }
+  .brand { font-size: 20px; }
+  .here { margin-left: -3px; }
+  .side { top: 52px; }
+  .topbar .update-btn { padding-left: 11px; padding-right: 11px; }
   .main { padding: 20px 12px 60px; }
   .head { gap: 12px; }
   .countdown b { font-size: 30px; }
@@ -254,6 +258,7 @@ dialog.sheet h3 { font: 600 13px var(--sans); color: var(--green); margin: 18px 
 
 
 .kv .sub { display: block; font-size: 12px; color: var(--muted); margin-top: 1px; white-space: nowrap; }
+@media (max-width: 385px) { .topbar { gap: 6px; padding: 0 8px; } .here { margin-left: 0; } .update-btn .word { display: none; } .topbar .update-btn { gap: 0; } }
 </style>
 </head>
 <body>
@@ -272,10 +277,10 @@ dialog.sheet h3 { font: 600 13px var(--sans); color: var(--green); margin: 18px 
 <div id="app" hidden>
 <header class="topbar">
   <button class="menu-btn" id="menuBtn" aria-label="Show or hide the menu" aria-expanded="true" aria-controls="side"><span></span></button>
-  <a class="brand" href="/running/">Running<small>adarsharon.com</small></a>
+  <a class="brand" href="/pages">Adar Sharon</a><span class="here">/ Running</span>
   <div class="spacer"></div>
   <span class="updated" id="updated" aria-live="polite"></span>
-  <button class="update-btn" id="updateBtn"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2.5v3h-3"/></svg>Update</button>
+  <button class="update-btn" id="updateBtn" aria-label="Update"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2.5v3h-3"/></svg><span class="word">Update</span></button>
   <button class="icon-btn" id="settingsBtn" aria-label="Settings"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="10" r="2.6"/><path d="M10 2.5v2.2M10 15.3v2.2M17.5 10h-2.2M4.7 10H2.5M15.3 4.7l-1.6 1.6M6.3 13.7l-1.6 1.6M15.3 15.3l-1.6-1.6M6.3 6.3L4.7 4.7"/></svg></button>
 </header>
 <div class="layout" id="layout">

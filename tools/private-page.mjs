@@ -33,15 +33,15 @@ if (cmd === "open") {
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;450;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,450;6..72,500;6..72,600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;450;500;600;700&family=EB+Garamond:wght@400;500&display=swap" rel="stylesheet">
 <style>
   [hidden] { display: none !important; }
   body { margin: 0; background: #f8f7f3; color: #253438; font: 15px/1.6 "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
   main { max-width: 460px; margin: 12vh auto 0; padding: 0 22px; }
   .eyebrow { display: inline-flex; align-items: center; gap: 10px; color: #46615c; font-size: 11px; text-transform: uppercase; font-weight: 700; letter-spacing: .04em; text-decoration: none; }
   .eyebrow span { display: inline-block; height: 1px; width: 29px; background: #ad6a49; }
-  h1 { font: 450 40px/1.05 "Newsreader", Georgia, serif; letter-spacing: -.04em; margin: 10px 0 6px; }
-  h1 b { color: #ad6a49; font-weight: 450; }
+  h1 { font: 500 40px/1.05 "EB Garamond", Georgia, serif; letter-spacing: -.02em; margin: 10px 0 6px; }
+  h1 b { color: #ad6a49; font-weight: 500; }
   p { color: #646f6d; margin: 0 0 18px; }
   form { display: flex; flex-wrap: wrap; gap: 10px; }
   input[type=password] { flex: 1 1 220px; font: inherit; padding: 10px 12px; border: 1px solid #bac7c0; border-radius: 2px; background: #fffefa; color: #253438; }

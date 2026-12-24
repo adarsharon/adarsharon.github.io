@@ -30,7 +30,9 @@ a { color: inherit; }
 :focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
 
 .topbar { position: sticky; top: 0; z-index: 30; height: 60px; display: flex; align-items: center; gap: 14px; padding: 0 22px; background: var(--ink); color: var(--white); }
-.brand { font: 500 22px/1 var(--serif); text-decoration: none; white-space: nowrap; }.lock { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: var(--paper); }
+.brand { font: 500 22px/1 var(--serif); text-decoration: none; white-space: nowrap; }
+.here { font: 400 15px/1 var(--sans); color: #d5ddd9; white-space: nowrap; margin-left: -6px; }
+.lock { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: var(--paper); }
 .lock-card { width: min(400px, 100%); background: var(--white); border: 1px solid var(--line-dark); border-top: 4px solid var(--ink); padding: 30px 30px 26px; }
 .lock-card h1 { font: 400 40px/1 var(--serif); margin: 0 0 6px; }
 .lock-card p { color: var(--muted); margin: 0 0 20px; font-size: 14px; }
@@ -78,6 +80,7 @@ textarea{font-weight:400;resize:vertical}
 @media(max-width:800px){
   .topbar{height:52px;padding:0 4%;gap:9px}
   .brand{font-size:20px}
+  .here{margin-left:-3px}
   main{margin:14px auto 40px}
   nav{gap:4px;justify-content:center;padding-bottom:12px}
   nav button{padding:9px 6px;font-size:14px;min-height:42px;border:1px solid transparent}
@@ -118,7 +121,7 @@ textarea{font-weight:400;resize:vertical}
 <button class="primary">Unlock</button><div role="alert" id="err"></div>
 </form></div>
 <div id="app" hidden>
-<header class="topbar"><a class="brand" href="/">Adar Sharon</a> / To-do<button id="lock">Lock</button></header>
+<header class="topbar"><a class="brand" href="/pages">Adar Sharon</a><span class="here">/ To-do</span><button id="lock">Lock</button></header>
 <main>
 <nav aria-label="Lists"></nav>
 <div id="content"></div>
