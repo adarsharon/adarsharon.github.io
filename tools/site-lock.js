@@ -1,10 +1,10 @@
-/* The lock shared by the private pages (/pages, /planner, /running).
+/* The lock shared by the private pages (/pages, /todo, /running).
    One password opens all three, and one GitHub token saves for all of them. Both are set at the bottom of /pages.
    The token is kept encrypted in shared/settings.json. Used by the pages themselves and by tools/change-password.mjs. */
 (function (root) {
   "use strict";
   const C = root.crypto, ITER = 600000, REPO = "adarsharon/adarsharon.github.io", BRANCH = "main", STORE = "pages:key";
-  const SHARED = "shared/settings.json", PAGES = "pages.html", PLANNER = "planner/index.html", PLAN = "planner/data.json", CORE = "running/data/core.json";
+  const SHARED = "shared/settings.json", PAGES = "pages.html", TODO = "todo/index.html", LISTS = "todo/data.json", CORE = "running/data/core.json";
   const text = u => new TextDecoder().decode(u), utf8 = s => new TextEncoder().encode(s), rnd = n => C.getRandomValues(new Uint8Array(n));
   const un = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
   const b64 = a => { let s = ""; const u = new Uint8Array(a); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
@@ -51,19 +51,19 @@
     const shared = await read(SHARED);
     if (shared != null) out[SHARED] = await sealSettings(newRaw, P.salt, await attempt("The saved token opens with a different password. Nothing was changed.", () => openSettings(oldRaw, JSON.parse(shared))));
 
-    // the planner: blobs are salt(16) | iv(12) | ciphertext, all with one salt
-    let html = await need(PLANNER);
-    const constant = n => { const m = html.match(new RegExp("const " + n + "='([^']+)'")); if (!m) throw Error("The planner has changed in a way this doesn't expect. Nothing was changed."); return m[1]; };
+    // the to-do page: blobs are salt(16) | iv(12) | ciphertext, all with one salt
+    let html = await need(TODO);
+    const constant = n => { const m = html.match(new RegExp("const " + n + "='([^']+)'")); if (!m) throw Error("The to-do page has changed in a way this doesn't expect. Nothing was changed."); return m[1]; };
     const pSalt = un(constant("seed")).slice(0, 16), pOldRaw = await rawKey(oldPass, pSalt), pOld = await aes(pOldRaw), pNew = await aes(await rawKey(newPass, pSalt));
     const unpack = async b => { b = un(b); return JSON.parse(text(await open(pOld, b.slice(16, 28), b.slice(28)))); };
     const pack = async v => { const x = await seal(pNew, utf8(JSON.stringify(v))), o = new Uint8Array(28 + x.ct.length); o.set(pSalt); o.set(x.iv, 16); o.set(x.ct, 28); return b64(o); };
-    await attempt("The planner opens with a different password. Nothing was changed.", async () => {
+    await attempt("The to-do page opens with a different password. Nothing was changed.", async () => {
       const before = [].concat(await unpack(constant("wrappedPreviousKey")));
       const next = { seed: await unpack(constant("seed")), wrappedLegacyKey: await unpack(constant("wrappedLegacyKey")), wrappedPreviousKey: [b64(pOldRaw), ...before] };
       for (const [n, v] of Object.entries(next)) html = once(html, `const ${n}='${constant(n)}'`, `const ${n}='${await pack(v)}'`);
-      out[PLANNER] = html;
-      const plan = await read(PLAN);
-      if (plan != null) { const d = JSON.parse(plan), p = await unpack(d.blob); if (!Array.isArray(p)) p.updated = later(d.updated); out[PLAN] = JSON.stringify({ ...d, updated: later(d.updated), blob: await pack(p) }); }
+      out[TODO] = html;
+      const plan = await read(LISTS);
+      if (plan != null) { const d = JSON.parse(plan), p = await unpack(d.blob); if (!Array.isArray(p)) p.updated = later(d.updated); out[LISTS] = JSON.stringify({ ...d, updated: later(d.updated), blob: await pack(p) }); }
     });
 
     // the running page: a new data key, so every file is sealed again and nothing the old password opened opens the new files

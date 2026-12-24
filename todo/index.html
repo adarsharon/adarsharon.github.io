@@ -1,0 +1,550 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>To-do</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=EB+Garamond:ital,wght@0,400;0,500;1,400;1,500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --paper: #f8f7f3; --paper-dark: #f1efe9; --white: #fffefa;
+  --ink: #253438; --ink2: #394c50; --muted: #646f6d;
+  --line: #dbdfda; --line-dark: #bac7c0;
+  --orange: #ad6a49; --orange-text: #a16244; --green: #46615c; --green-soft: #e4ebe7; --heart: #9c3542;
+  --d1: #c4d3cc; --d2: #9cb8ad; --d3: #74988c; --d4: #50766b; --d5: #355a51; --d6: #1f3b36;
+  --z1: #a9bbb5; --z2: #6f9187; --z3: #d1a06c; --z4: #bf7650; --z5: #8f4a3c;
+  --serif: "EB Garamond", Georgia, "Times New Roman", serif;
+  --sans: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --side: 264px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--paper); color: var(--ink); font: 400 15px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+
+.topbar { position: sticky; top: 0; z-index: 30; height: 60px; display: flex; align-items: center; gap: 14px; padding: 0 22px; background: var(--ink); color: var(--white); }
+.brand { font: 500 22px/1 var(--serif); text-decoration: none; white-space: nowrap; }.lock { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: var(--paper); }
+.lock-card { width: min(400px, 100%); background: var(--white); border: 1px solid var(--line-dark); border-top: 4px solid var(--ink); padding: 30px 30px 26px; }
+.lock-card h1 { font: 400 40px/1 var(--serif); margin: 0 0 6px; }
+.lock-card p { color: var(--muted); margin: 0 0 20px; font-size: 14px; }
+[hidden]{display:none!important}
+button,.restore{cursor:pointer;background:none;border:1px solid var(--line-dark);padding:8px 14px;font:500 14px var(--sans)}
+button:hover,.restore:hover{background:var(--green-soft);color:var(--ink)}
+.primary{background:var(--orange-text);color:white;border-color:transparent}
+input,textarea{font:inherit;accent-color:var(--green)}
+input[type=password],textarea{display:block;width:100%;padding:10px;border:1px solid var(--line-dark);background:#fff;margin:5px 0 14px;color:inherit}
+input[type=checkbox]{width:17px;height:17px;vertical-align:middle;cursor:pointer}
+.lock button{margin-top:18px;width:100%}
+.topbar button{margin-left:auto;border-color:#81918e}
+main{width:min(1160px,93%);margin:34px auto 64px}
+nav,footer,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+nav{border-bottom:1px solid var(--line)}
+nav button{border:0;border-bottom:2px solid transparent;padding:10px;font-size:16px;color:var(--muted)}
+nav [aria-pressed=true]{border-color:var(--orange);color:var(--ink)}
+h2{font:400 34px/1.15 var(--serif);margin:0 auto 0 0}
+.row{margin:30px 0 14px}
+small,#status,footer{color:var(--muted);font-size:13px}
+table{width:100%;border-collapse:collapse;table-layout:fixed;background:var(--white);border:1px solid var(--line)}
+th,td{text-align:left;vertical-align:top;padding:14px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+th{padding:14px 8px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;background:var(--paper-dark);color:var(--green)}
+th:first-child{width:54px}
+th:nth-child(2){width:24%}
+.uc th:nth-child(2){width:18%}.uc th:nth-child(3){width:14%}.uc th:nth-child(4){width:18%}.uc th:last-child{width:18%}
+td[data-title]{cursor:text;white-space:pre-wrap}
+td[data-title]:hover{background:var(--green-soft)}
+td a{color:var(--orange-text);text-underline-offset:3px}
+.done{color:var(--muted);background:var(--paper-dark)}
+footer{margin-top:34px;border-top:1px solid var(--line);padding-top:16px}
+#status{margin-left:auto}
+dialog{overflow:auto;max-height:90dvh;width:min(540px,93vw);padding:24px;background:var(--white);color:inherit;border:1px solid var(--line-dark);border-top:4px solid var(--ink)}
+#editDlg{padding:0;overflow:hidden;max-height:90vh;max-height:90dvh}
+#editDlg[open]{display:flex;flex-direction:column}
+.edit-header{display:flex;align-items:center;gap:12px;flex:none;padding:14px 12px 12px 24px;border-bottom:1px solid var(--line)}
+.edit-header h2{min-width:0;overflow-wrap:anywhere}
+#closeEdit{flex:none;width:44px;height:44px;padding:0;border:0;font:400 30px/1 var(--sans)}
+#edit{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 24px 16px}
+dialog::backdrop{background:#25343866}
+dialog label{display:block;font-weight:600;margin-top:16px}
+textarea{font-weight:400;resize:vertical}
+#err{color:var(--heart)}
+.tracker th:nth-child(3){width:23%}.tracker th:nth-child(4){width:16%}
+@media(max-width:800px){
+  .topbar{height:52px;padding:0 4%;gap:9px}
+  .brand{font-size:20px}
+  main{margin:14px auto 40px}
+  nav{gap:4px;justify-content:center;padding-bottom:12px}
+  nav button{padding:9px 6px;font-size:14px;min-height:42px;border:1px solid transparent}
+  nav [aria-pressed=true]{background:var(--green-soft);color:var(--ink);border-color:var(--line-dark);font-weight:600}
+  #content .row{margin:22px 0 12px;flex-wrap:nowrap}
+  h2{font-size:clamp(23px,6.3vw,28px);text-wrap:balance}
+  .row button{flex:none;padding:10px 12px}
+  table,tbody,tr,td{display:block}
+  table{border:none;background:transparent}
+  thead{display:none}
+  tr{position:relative;padding:0 16px 12px;background:var(--white);border:1px solid var(--line)}
+  tr+tr{margin-top:14px}
+  td{border:0;padding:0;min-width:0}
+  td:first-child{position:absolute;left:2px;top:4px;padding:12px}
+  td:first-child input{display:block;margin:0;width:20px;height:20px}
+  td:nth-child(2){font-size:17px;font-weight:600;line-height:1.35;padding:14px 0 13px 32px;border-bottom:1px solid var(--line)}
+  td:nth-child(n+3){padding:10px 0 3px}
+  td:nth-child(n+3)::before{display:block;content:attr(data-title);color:var(--green);font:600 12px/1.4 var(--sans);letter-spacing:.035em;margin-bottom:3px;direction:ltr;text-align:left}
+  td a{overflow-wrap:anywhere}
+  #status{margin:0;width:100%}
+  textarea,input[type=password]{font-size:16px}
+}
+@media(max-width:550px){
+  nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+  nav button{grid-column:span 2;padding:8px 1px;font-size:clamp(12px,3.5vw,14px)}
+  nav button:nth-child(4){grid-column:2 / span 2}
+  #content .row button{padding:10px;font-size:13px}
+}
+</style>
+</head>
+<body>
+<div class="lock" id="gate">
+<form class="lock-card" id="login">
+<h1>To-do</h1><p>Enter your password to open your private to-do lists.</p>
+<input type="text" name="username" value="todo" autocomplete="username" hidden>
+<label>Password<input id="pass" type="password" autocomplete="current-password" required autofocus></label>
+<label><input id="remember" type="checkbox" checked> Remember this browser for one year</label>
+<button class="primary">Unlock</button><div role="alert" id="err"></div>
+</form></div>
+<div id="app" hidden>
+<header class="topbar"><a class="brand" href="/">Adar Sharon</a> / To-do<button id="lock">Lock</button></header>
+<main>
+<nav aria-label="Lists"></nav>
+<div id="content"></div>
+<button aria-controls="completed" id="toggle" class="row">Show completed tasks</button>
+<div id="completed" hidden></div>
+<footer><button id="backup">Export encrypted backup</button><button id="restore">Restore backup</button><input type="file" hidden id="file"><span id="status" role="status">Edits stay in this browser</span></footer>
+</main></div>
+<dialog id="editDlg" aria-labelledby="editTitle">
+<div class="edit-header">
+  <h2 id="editTitle"></h2>
+  <button type="button" id="closeEdit" aria-label="Close without saving" title="Close without saving">×</button>
+</div>
+<form id="edit"><div id="fields"></div>
+<small>Use **bold** or [label](https://…) for links.</small>
+<div class="row"><button class="primary">Save</button><button type="button" id="cancel">Cancel</button></div></form></dialog>
+<script src="/tools/site-lock.js?v=2"></script>
+<script>
+'use strict';
+const seed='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';
+
+const $=s=>document.querySelector(s), enc=new TextEncoder();
+const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const b64=a=>{let s='';const u=new Uint8Array(a);for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)};
+const salt=bytes(seed).slice(0,16);
+let db,key,data,tab=0,show=false,revision,busy=false;
+// payload = { lists, settings: {ghToken, inboxPrivate}, applied: [inbox item ids], updated }
+let payload={lists:null,settings:{},applied:[],updated:''};
+let remoteUpdated=null;      // `updated` of the repo copy this browser last loaded or saved
+async function derive(password){
+  const material=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:600000},material,
+    {name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+async function pack(value){
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify(value)));
+  const buffer=new Uint8Array(28+cipher.byteLength);
+  buffer.set(salt);buffer.set(iv,16);buffer.set(new Uint8Array(cipher),28);
+  return b64(buffer);
+}
+async function unpack(blob,k){
+  const b=bytes(blob);
+  const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(16,28)},k,b.slice(28));
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+// Serialize writes across tabs. Never overwrite another tab's edits.
+function record(id,value){
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction('planner',value===undefined?'readonly':'readwrite');
+    const store=tx.objectStore('planner'), read=store.get(id);
+    read.onsuccess=()=>{
+      if(value===undefined)return;
+      if(id==='lists' && read.result!==revision){tx.abort();return}
+      if(value===null)store.delete(id);
+      else store.put(value,id);
+    };
+    tx.oncomplete=()=>resolve(read.result);
+    tx.onabort=()=>reject(tx.error||Error('Another tab changed the lists. Reload before editing.'));
+  });
+}
+const wrappedLegacyKey='DkH73rTdRoBf4BrOccZd07D/EjBBZnsxP1Shw4fUIcn64A7opM2sl+FaBxJ1mU/PJNbK4d35EicYqTkFY+JR/4Y0FFSY9poYRJWguOdlxPeHJUTshqhklO7B';
+// keys from earlier passwords, so saves and backups made before the change still open
+const wrappedPreviousKey='DkH73rTdRoBf4BrOccZd07NPQ6evTfA03DCn2/dsS+pMUyJXvevYX8MQv8grJ+JtuGpDI0s4muxGfbFuRBcT2YxSpG0gnQPvLe3IrNubq7U3wZp86RAkeMbm';
+const isLegacy=blob=>blob.startsWith('gvZJAjKOiw/Kqi+A/txXS');
+async function readSaved(blob,k){
+  if(!isLegacy(blob)){
+    try{return await unpack(blob,k)}catch{
+      for(const raw of [].concat(await unpack(wrappedPreviousKey,k))){
+        try{return await unpack(blob,await crypto.subtle.importKey('raw',bytes(raw),'AES-GCM',false,['decrypt']))}catch{}
+      }
+      throw new DOMException('No key opens this','OperationError');
+    }
+  }
+  const raw=await unpack(wrappedLegacyKey,k);
+  const previous=await crypto.subtle.importKey('raw',bytes(raw),'AES-GCM',false,['decrypt']);
+  return unpack(blob,previous);
+}
+// older saves held just the lists; newer ones hold the whole payload
+async function loadPayload(blob,k){
+  const saved=await readSaved(blob,k);
+  const p=Array.isArray(saved)?{lists:saved,settings:{},applied:[],updated:''}:{settings:{},applied:[],updated:'',...saved};
+  if(p.lists.length===3 || p.lists.length===4)p.lists.push(...(await unpack(seed,k)).slice(p.lists.length));
+  return p;
+}
+
+/* ---------- the copy in the site repo ---------- */
+const REPO='adarsharon/adarsharon.github.io', BRANCH='main', DATA_PATH='todo/data.json', INBOX_PATH='todo/inbox.json';
+async function getJSON(path){
+  for(let i=0;i<3;i++){
+    try{const r=await fetch('/'+path+'?t='+Date.now(),{cache:'no-store'});if(r.status===404)return null;if(r.ok)return await r.json()}catch{}
+    await new Promise(res=>setTimeout(res,700*(i+1)));
+  }
+  throw Error('Could not reach the site. Check your connection.');
+}
+const ghHeaders=()=>({Authorization:'Bearer '+payload.settings.ghToken,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'});
+async function gh(path,opts={}){
+  const r=await fetch('https://api.github.com/repos/'+REPO+path,{...opts,cache:'no-store',headers:{...ghHeaders(),...(opts.body?{'Content-Type':'application/json'}:{})}});
+  if(r.status===401||r.status===403)throw Error('GitHub refused the token. Set a working one at the bottom of adarsharon.com/pages, then reload.');
+  return r;
+}
+async function ghFile(path){   // current repo version of a JSON file, straight from GitHub (not the possibly stale site)
+  const r=await gh('/contents/'+path+'?ref='+BRANCH+'&t='+Date.now());
+  if(r.status===404)return null;
+  if(!r.ok)throw Error('Could not read '+path+' from GitHub ('+r.status+').');
+  const j=await r.json();
+  return JSON.parse(new TextDecoder().decode(bytes(j.content.replace(/\n/g,''))));
+}
+// one commit with several files
+async function commit(files,message){
+  for(let attempt=0;attempt<2;attempt++){
+    const ref=await gh('/git/ref/heads/'+BRANCH);if(!ref.ok)throw Error('Could not read the repository ('+ref.status+').');
+    const head=(await ref.json()).object.sha;
+    const base=(await (await gh('/git/commits/'+head)).json()).tree.sha;
+    const tree=Object.entries(files).map(([path,obj])=>({path,mode:'100644',type:'blob',content:JSON.stringify(obj)}));
+    const t=await gh('/git/trees',{method:'POST',body:JSON.stringify({base_tree:base,tree})});if(!t.ok)throw Error('Saving to GitHub failed ('+t.status+').');
+    const c=await gh('/git/commits',{method:'POST',body:JSON.stringify({message:'Update data',/* the repo is public: no details in the note */tree:(await t.json()).sha,parents:[head]})});if(!c.ok)throw Error('Saving to GitHub failed ('+c.status+').');
+    const u=await gh('/git/refs/heads/'+BRANCH,{method:'PATCH',body:JSON.stringify({sha:(await c.json()).sha})});
+    if(u.ok)return;
+    if(u.status!==422||attempt)throw Error('Saving to GitHub failed ('+u.status+').');
+  }
+}
+let syncing=Promise.resolve();
+function sync(message,{inbox}={}){   // queued so saves go out in order
+  syncing=syncing.then(()=>pushToRepo(message,inbox)).catch(e=>{status(e.message,true);throw e});
+  return syncing;
+}
+async function pushToRepo(message,inbox){
+  if(!payload.settings.ghToken){status('Edits stay in this browser · add a GitHub token on adarsharon.com/pages to sync');return}
+  status('Saving to GitHub…');
+  const current=await ghFile(DATA_PATH);
+  if(current && current.updated!==remoteUpdated){   // someone (another device) saved since we loaded
+    alert('These lists were changed on another device. It will reload to show the latest version; please redo your last change.');
+    await record('updated',null);location.reload();throw Error('Reloading');
+  }
+  const files={[DATA_PATH]:{v:2,updated:payload.updated,blob:revision}};
+  const box=await ghFile(INBOX_PATH);
+  if(!box || inbox){   // keep items that arrived meanwhile; drop the ones already applied
+    files[INBOX_PATH]={v:1,publicKey:await publicKeyJwk(),items:(box?.items||[]).filter(it=>!payload.applied.includes(it.id))};
+  }
+  await commit(files,message);
+  remoteUpdated=payload.updated;
+  await record('synced',true);
+  status('Saved · synced to GitHub');
+}
+
+/* ---------- inbox: rows added from GitHub, encrypted to this page's public key ---------- */
+async function ensureInboxKeys(){
+  if(payload.settings.inboxPrivate)return false;
+  const kp=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveKey']);
+  payload.settings.inboxPrivate=await crypto.subtle.exportKey('jwk',kp.privateKey);
+  return true;
+}
+async function publicKeyJwk(){
+  const {d,key_ops,ext,...pub}=payload.settings.inboxPrivate;
+  return {...pub,key_ops:[],ext:true};
+}
+async function openItem(it){
+  const priv=await crypto.subtle.importKey('jwk',payload.settings.inboxPrivate,{name:'ECDH',namedCurve:'P-256'},false,['deriveKey']);
+  const epk=await crypto.subtle.importKey('jwk',it.epk,{name:'ECDH',namedCurve:'P-256'},false,[]);
+  const k=await crypto.subtle.deriveKey({name:'ECDH',public:epk},priv,{name:'AES-GCM',length:256},false,['decrypt']);
+  const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(it.iv)},k,bytes(it.ct));
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+async function applyInbox(){
+  if(!payload.settings.inboxPrivate)return 0;
+  let box; try{box=await getJSON(INBOX_PATH)}catch{return 0}
+  let n=0;
+  for(const it of box?.items||[]){
+    if(payload.applied.includes(it.id))continue;
+    try{
+      const item=await openItem(it);
+      const t=payload.lists.find(l=>l[0].toLowerCase()===String(item.tab).toLowerCase());
+      const section=t&&t.slice(1).find(s=>s[0].toLowerCase()===String(item.section).toLowerCase());
+      if(!section){console.warn('inbox item for an unknown table',item.tab,item.section);continue}
+      const cells=section[1].map((_,i)=>String(item.cells?.[i]??''));
+      if(!cells[0])continue;
+      section[2].push({c:cells,done:!!item.done});
+      payload.applied.push(it.id);n++;
+    }catch(e){console.warn('inbox item could not be opened',e)}
+  }
+  return n;
+}
+
+// the site's GitHub token is set on adarsharon.com/pages; true if there is a new one to save with the lists
+async function takeToken(password){
+  try{
+    const file=await getJSON('shared/settings.json'),s=payload.settings;
+    if(!file||(s.tokenFrom&&file.updated<=s.tokenFrom))return false;
+    const token=await SiteLock.token(file,password);
+    if(!token||token===s.ghToken)return false;
+    const before={...s};
+    Object.assign(s,{ghToken:token,tokenFrom:file.updated});
+    let current;try{current=await ghFile(DATA_PATH)}catch{payload.settings=before;return false}   // that token doesn't work: keep ours
+    return !current||current.updated===remoteUpdated;
+  }catch(e){console.warn("could not take the site's token",e);return false}
+}
+
+async function openLists(k,remember,password){
+  await unpack(seed,k);      // the seed always opens with the current password, so a key from an older one stops here
+  revision=await record('lists');
+  const localUpdated=await record('updated')||'';
+  const remote=await getJSON(DATA_PATH).catch(()=>null);
+  let keepLocal=false;
+  if(remote && revision && !(await record('synced'))){
+    // this browser has edits that were never synced, and another browser already set up syncing
+    keepLocal=!confirm('This browser has lists that were never synced, and GitHub already has a synced copy from another browser.\n\nOK: use the synced copy.\nCancel: keep this browser\'s lists and replace the synced copy.');
+  }
+  if(keepLocal){
+    const synced=await loadPayload(remote.blob,k);
+    payload=await loadPayload(revision,k);
+    payload.settings={...synced.settings,...payload.settings};payload.applied=synced.applied;
+    payload.updated=new Date().toISOString();
+    remoteUpdated=remote.updated;key=k;
+    await saveLocal();
+  }else if(remote && (remote.updated>localUpdated || !(await record('synced')))){
+    payload=await loadPayload(remote.blob,k);
+    remoteUpdated=remote.updated;
+    key=k;
+    await record('lists',remote.blob);revision=remote.blob;await record('updated',remote.updated);await record('synced',true);
+  }else{
+    payload=await loadPayload(revision??seed,k);
+    key=k;
+    remoteUpdated=remote?remote.updated:null;
+    if(revision && isLegacy(revision)){
+      const migrated=await pack(payload);
+      await record('lists',migrated);
+      revision=migrated;
+    }
+  }
+  data=payload.lists;
+  if(remember!==undefined)await record('device',remember?{key,version:3,until:Date.now()+365*86400000}:null);
+  $('#pass').value='';
+  render();
+  $('#gate').hidden=true;$('#app').hidden=false;
+  // first sync from this browser, local edits newer than the repo, or new inbox items
+  const newToken=await takeToken(password);
+  const newKeys=payload.settings.ghToken?await ensureInboxKeys():false;
+  const added=await applyInbox();
+  const localNewer=newToken || keepLocal || (!!payload.settings.ghToken && revision && (!remote || localUpdated>remote.updated));
+  if(added||newKeys||localNewer){
+    await saveLocal();
+    render();
+    sync(added?'To-do: add '+added+' item'+(added>1?'s':'')+' from the inbox':'To-do: sync',{inbox:added||newKeys}).catch(()=>{});
+  }else status(payload.settings.ghToken?'Synced to GitHub':'Edits stay in this browser · add a GitHub token on adarsharon.com/pages to sync');
+}
+const login=$('#login'),submit=$('#login button'),dialog=$('#editDlg');
+submit.disabled=true;
+// the page used to be called the planner; the storage names stay, so browsers keep their lists
+const request=indexedDB.open('private-planner-v1',1);
+request.onupgradeneeded=()=>request.result.createObjectStore('planner');
+request.onerror=()=>$('#err').textContent='Enable browser storage to use this page.';
+request.onsuccess=async()=>{
+  db=request.result;
+  try{
+    const device=await record('device');
+    if(device?.version===3 && device.until>Date.now())await openLists(device.key);
+    else if(device)await record('device',null);
+  }catch{$('#err').textContent='Please unlock again.'}
+  finally{submit.disabled=false}
+};
+login.onsubmit=async e=>{
+  e.preventDefault();submit.disabled=true;
+  try{const typed=$('#pass').value;await openLists(await derive(typed),$('#remember').checked,typed)}
+  catch(e){$('#err').textContent=e.name==='OperationError'?'Incorrect password or damaged data.':'Unable to open the lists. Check browser storage.'}
+  finally{submit.disabled=false}
+};
+const channel=new BroadcastChannel('private-planner-lock');
+channel.onmessage=()=>location.reload();
+window.onpageshow=e=>{if(e.persisted)location.reload()};
+$('#lock').onclick=async()=>{
+  try{await record('device',null);channel.postMessage('lock');location.reload()}
+  catch{alert('Could not forget this browser. Please retry.')}
+};
+function status(msg,bad){const s=$('#status');s.textContent=msg;s.style.color=bad?'var(--heart)':''}
+async function saveLocal(){
+  payload.updated=new Date().toISOString();
+  const blob=await pack(payload);
+  await record('lists',blob);
+  revision=blob;
+  await record('updated',payload.updated);
+}
+async function change(fn,message){
+  if(busy)return false;
+  busy=true;
+  const old=structuredClone(payload);
+  $('#app').inert=true;
+  try{
+    fn();
+    await saveLocal();
+    status(payload.settings.ghToken?'Saved in this browser · syncing…':'Saved in this browser');
+    sync(message||'To-do: edit').catch(()=>{});
+    return true;
+  }catch(e){
+    payload=old;data=payload.lists;
+    alert('Changes were not saved. '+e.message);
+    return false;
+  }finally{busy=false;$('#app').inert=false;render()}
+}
+function add(parent,tag,label){
+  const el=document.createElement(tag);
+  if(label!==undefined)el.textContent=label;
+  parent.append(el);
+  return el;
+}
+function button(parent,label,click){
+  const b=add(parent,'button',label);b.onclick=click;return b;
+}
+function format(node,value){
+  const re=/\*\*([^*]+)\*\*|\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g;
+  let start=0;
+  for(const m of value.matchAll(re)){
+    node.append(value.slice(start,m.index));
+    if(m[1])add(node,'strong',m[1]);
+    else{
+      const link=add(node,'a',m[2]);
+      link.href=m[3];link.target='_blank';link.rel='noopener noreferrer';
+      link.onclick=e=>e.stopPropagation();
+    }
+    start=m.index+m[0].length;
+  }
+  node.append(value.slice(start));
+}
+function edit([title,headers,rows],row,index){
+  const fields=$('#fields');fields.replaceChildren();
+  $('#editDlg h2').textContent=row?'Edit '+headers[index]:tab>=3?'Add '+headers[0].toLowerCase():'Add task';
+  const inputs=[];
+  headers.forEach((h,i)=>{
+    if(row && i!==index)return;
+    const input=add(add(fields,'label',h),'textarea');
+    input.value=row?.c[i]??'';input.dir='auto';
+    input.rows=row?Math.min(12,Math.max(3,Math.ceil(input.value.length/48)+1)):2;
+    input.required=i===0;inputs.push(input);
+    input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('#edit').requestSubmit()}};
+  });
+  $('#edit').onsubmit=async e=>{
+    e.preventDefault();
+    const values=inputs.map(i=>i.value.trim());
+    if((!row||index===0)&&!values[0])return;
+    await change(()=>{
+      if(row)row.c[index]=values[0];
+      else rows.push({c:values,done:false});
+    });
+    dialog.close();
+  };
+  dialog.showModal();$('#edit').scrollTop=0;inputs[0].focus();
+}
+$('#closeEdit').onclick=$('#cancel').onclick=()=>dialog.close();
+function render(){
+  const nav=$('nav'),content=$('#content');
+  nav.replaceChildren();content.replaceChildren();
+  data.forEach(([name],i)=>{
+    const b=button(nav,name,()=>{tab=i;show=false;render()});
+    b.setAttribute('aria-pressed',String(tab===i));
+  });
+  const completed=$('#completed'),finished=[];
+  completed.replaceChildren();
+  completed.hidden=!show;
+  for(const section of data[tab].slice(1)){
+    const [title,headers,rows]=section;
+    const top=add(content,'div');top.className='row';
+    add(top,'h2',title);
+    button(top,tab>=3?'+ Add '+headers[0].toLowerCase():'+ Add task',()=>edit(section)).className='primary';
+    const visible=[];
+    for(const r of rows)(r.done?finished:visible).push({section,r});
+    if(!visible.length){add(content,'p',tab===4?'No active entries.':tab===3?(rows.length?'All completed.':'No '+title.toLowerCase()+' yet.'):rows.length?'All tasks completed.':'No tasks yet.');continue}
+    drawTable(content,title,headers,visible);
+  }
+  if(tab===4){
+    const amounts=finished.map(({r})=>r.c[0].match(/\$\s*(\d[\d,]*(?:\.\d{1,2})?)/)?.[1]);
+    const cents=amounts.reduce((sum,a)=>sum+Math.round(Number(a?.replaceAll(',','')||0)*100),0);
+    const total=(cents/100).toLocaleString('en-US',{style:'currency',currency:'USD',minimumFractionDigits:cents%100?2:0});
+    const summary=add(content,'p');
+    add(summary,'strong','🟢 '+data[tab][1][3]+': '+total);
+    if(amounts.some(a=>!a))add(summary,'small',' · Excludes entries without a dollar amount in the first column.');
+  }
+  if(show){
+    if(!finished.length)add(completed,'p','No completed tasks yet.');
+    else drawTable(completed,'Completed tasks',tab===3?['Name','Date','Status','Next step']:tab===1?['Item / When','Details']:data[tab][1][1],finished);
+  }
+  function drawTable(parent,title,headers,visible){
+    const table=add(parent,'table');table.setAttribute('aria-label',title);
+    if(tab===4)table.className='tracker';
+    if(tab===2)table.className='uc';
+    const head=add(add(table,'thead'),'tr');
+    add(head,'th').setAttribute('aria-label','Completed');
+    for(const h of headers)add(head,'th',h);
+    const body=add(table,'tbody');
+    for(const {section,r} of visible){
+      const tr=add(body,'tr');
+      if(r.done)tr.className='done';
+      const box=add(add(tr,'td'),'input');
+      box.type='checkbox';box.checked=r.done;
+      box.setAttribute('aria-label',(r.done?'Reopen ':'Complete ')+r.c[0].replaceAll('*',''));
+      box.onchange=()=>change(()=>r.done=box.checked);
+      r.c.forEach((value,i)=>{
+        const cell=add(tr,'td');
+        cell.dataset.title=headers[i];cell.dir='auto';
+        cell.tabIndex=0;cell.title='Edit '+headers[i];
+        cell.onclick=()=>edit(section,r,i);
+        cell.onkeydown=e=>{if(e.target===cell&&e.key==='Enter')cell.click()};
+        if(r.done && (tab===1 || tab===3) && i===0){
+          add(cell,'small',section[0]);add(cell,'br');
+        }
+        if(tab===4 && i===0)cell.append(r.done?'🟢 ':'🟡 ');
+        format(cell,value||'—');
+      });
+    }
+  }
+  $('#toggle').textContent=show?'Hide completed tasks':'Show completed tasks';
+  $('#toggle').setAttribute('aria-expanded',String(show));
+  $('#toggle').title=finished.length+' completed';
+}
+$('#toggle').onclick=()=>{show=!show;render()};
+$('#backup').onclick=()=>{
+  const url=URL.createObjectURL(new Blob([revision??seed],{type:'application/octet-stream'}));
+  const a=document.createElement('a');a.href=url;a.download='todo-'+Date.now()+'.enc';a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+};
+$('#restore').onclick=()=>$('#file').click();
+$('#file').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;e.target.value='';
+  try{
+    const incoming=await loadPayload((await f.text()).trim(),key);
+    if(confirm('Replace all lists with this backup?'))await change(()=>{payload.lists=incoming.lists;data=payload.lists},'To-do: restore backup');
+  }catch{alert('Unable to open this backup with your password.')}
+};
+</script>
+</body>
+</html>

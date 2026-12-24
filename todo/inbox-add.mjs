@@ -1,16 +1,16 @@
-// Add rows to the planner from the repo, without the planner password.
-// Each row is encrypted to the planner's public key (planner/inbox.json); only the planner can open it,
+// Add rows to the to-do page from the repo, without its password.
+// Each row is encrypted to the to-do page's public key (todo/inbox.json); only that page can open it,
 // and it adds the rows to the named table the next time it is unlocked.
 //
-//   node planner/inbox-add.mjs path/to/inbox.json rows.json
+//   node todo/inbox-add.mjs path/to/inbox.json rows.json
 //   rows.json: [{ "tab": "Research", "section": "Grants", "cells": ["BSF startup grant", "Feb 1, 2027", "Drafting", "Send budget to Dana"] }, …]
 import { webcrypto as crypto } from "node:crypto";
 import fs from "node:fs";
 
 const [inboxPath, rowsPath] = process.argv.slice(2);
-if (!inboxPath || !rowsPath) { console.error("usage: node inbox-add.mjs planner/inbox.json rows.json"); process.exit(1); }
+if (!inboxPath || !rowsPath) { console.error("usage: node inbox-add.mjs todo/inbox.json rows.json"); process.exit(1); }
 const inbox = JSON.parse(fs.readFileSync(inboxPath, "utf8"));
-if (!inbox.publicKey) { console.error("planner/inbox.json has no public key yet: open the planner once with syncing turned on"); process.exit(1); }
+if (!inbox.publicKey) { console.error("todo/inbox.json has no public key yet: open the to-do page once with syncing turned on"); process.exit(1); }
 const rows = JSON.parse(fs.readFileSync(rowsPath, "utf8"));
 const b64 = u => Buffer.from(u).toString("base64");
 const curve = { name: "ECDH", namedCurve: "P-256" };
