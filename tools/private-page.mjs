@@ -74,6 +74,7 @@ const bin = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const show = async raw => {
   const key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
   const html = new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: bin(P.iv) }, key, bin(P.data)));
+  window.pageKey = raw; window.pageSalt = P.salt;      // for the settings at the bottom of /pages
   document.open(); document.write(html); document.close();
 };
 (async () => {
