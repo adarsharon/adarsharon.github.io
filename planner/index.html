@@ -74,17 +74,38 @@ dialog::backdrop{background:#25343866}
 dialog label{display:block;font-weight:600;margin-top:16px}
 textarea{font-weight:400;resize:vertical}
 #err{color:var(--heart)}
-@media(max-width:800px){
-nav{gap:0;justify-content:space-between}nav button{padding:10px 7px;font-size:14px}
-table,tbody,tr,td{display:block}thead{display:none}
-tr{position:relative;padding:12px 12px 12px 48px;border-bottom:1px solid var(--line-dark)}
-td{padding:5px 0;border:0}td:first-child{position:absolute;left:10px;top:12px}
-td[data-title]::before{content:attr(data-title);font-size:12px;color:var(--muted)}
-h2{font-size:27px}#status{margin:0;width:100%}
-}
-@media(max-width:420px){nav{display:grid;grid-template-columns:1fr 1fr}}
 .tracker th:nth-child(3){width:23%}.tracker th:nth-child(4){width:16%}
-@media(max-width:550px){nav{display:grid;grid-template-columns:repeat(3,1fr)}nav button{padding:10px 2px}}
+@media(max-width:800px){
+  .topbar{height:52px;padding:0 4%;gap:9px}
+  .brand{font-size:20px}
+  main{margin:14px auto 40px}
+  nav{gap:4px;justify-content:center;padding-bottom:12px}
+  nav button{padding:9px 6px;font-size:14px;min-height:42px;border:1px solid transparent}
+  nav [aria-pressed=true]{background:var(--green-soft);color:var(--ink);border-color:var(--line-dark);font-weight:600}
+  #content .row{margin:22px 0 12px;flex-wrap:nowrap}
+  h2{font-size:clamp(23px,6.3vw,28px);text-wrap:balance}
+  .row button{flex:none;padding:10px 12px}
+  table,tbody,tr,td{display:block}
+  table{border:none;background:transparent}
+  thead{display:none}
+  tr{position:relative;padding:0 16px 12px;background:var(--white);border:1px solid var(--line)}
+  tr+tr{margin-top:14px}
+  td{border:0;padding:0;min-width:0}
+  td:first-child{position:absolute;left:2px;top:4px;padding:12px}
+  td:first-child input{display:block;margin:0;width:20px;height:20px}
+  td:nth-child(2){font-size:17px;font-weight:600;line-height:1.35;padding:14px 0 13px 32px;border-bottom:1px solid var(--line)}
+  td:nth-child(n+3){padding:10px 0 3px}
+  td:nth-child(n+3)::before{display:block;content:attr(data-title);color:var(--green);font:600 12px/1.4 var(--sans);letter-spacing:.035em;margin-bottom:3px;direction:ltr;text-align:left}
+  td a{overflow-wrap:anywhere}
+  #status{margin:0;width:100%}
+  textarea,input[type=password]{font-size:16px}
+}
+@media(max-width:550px){
+  nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+  nav button{grid-column:span 2;padding:8px 1px;font-size:clamp(12px,3.5vw,14px)}
+  nav button:nth-child(4){grid-column:2 / span 2}
+  #content .row button{padding:10px;font-size:13px}
+}
 </style>
 </head>
 <body>
