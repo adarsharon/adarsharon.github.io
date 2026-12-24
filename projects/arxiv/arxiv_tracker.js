@@ -245,6 +245,79 @@ function processCitations(data) {
 }
 
 // ---------------------------------------------------------------------------
+// Math in titles: TeX between $ signs is set by KaTeX (in katex/ next to this file, loaded only
+// when a title needs it), MathML from journals is passed on to the browser. Anything that can't be
+// read stays as it was written.
+// ---------------------------------------------------------------------------
+
+const TEX = /\$\$([\s\S]+?)\$\$|\$((?:\\[\s\S]|[^$\\])+)\$|\\\(([\s\S]+?)\\\)/g;
+const MATHML = /<((?:mml:)?math)\b[\s\S]*?<\/\1\s*>/gi;
+const MATHML_TAGS = new Set("math mrow mi mn mo mtext mspace msub msup msubsup mover munder munderover mfrac msqrt mroot mstyle mpadded mphantom mtable mtr mtd".split(" "));
+const ACCENTS = { "'": "\u0301", "`": "\u0300", "^": "\u0302", '"': "\u0308", "~": "\u0303" };
+
+function hasTex(title) { return String(title).search(TEX) >= 0; }
+
+function plainTitleHtml(text) {
+  const t = text.replace(/\\(['`^"~])\s*(?:\{\\?([A-Za-z])\}|([A-Za-z]))/g, (_, a, x, y) => ((x || y) + ACCENTS[a]).normalize("NFC"))
+    .replace(/\\([$%&#_])/g, "$1");
+  let html = escapeHtml(t);
+  for (const tag of ["sub", "sup", "i", "em", "b"]) {   // journals also use simple HTML
+    const pair = new RegExp("&lt;" + tag + "&gt;((?:(?!&lt;/?" + tag + "&gt;)[\\s\\S])*)&lt;/" + tag + "&gt;", "gi");
+    html = html.replace(pair, "<" + tag + ">$1</" + tag + ">");
+  }
+  return html;
+}
+
+function mathmlHtml(source) {
+  let open = 0, out = "";
+  for (const part of source.split(/(<[^>]*>)/)) {
+    const m = /^<(\/?)(?:mml:)?([a-z]+)\b[^>]*?(\/?)>$/i.exec(part);
+    if (!m) { out += part.replace(/&(?!#?\w+;)/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); continue; }
+    const tag = m[2].toLowerCase();
+    if (!MATHML_TAGS.has(tag)) continue;
+    if (m[3]) { out += "<" + tag + "></" + tag + ">"; continue; }
+    open += m[1] ? -1 : 1;
+    if (open < 0) return null;
+    out += "<" + m[1] + tag + ">";
+  }
+  return open === 0 ? out : null;
+}
+
+function texHtml(source, tex) {
+  const katex = globalThis.katex;
+  if (!katex) return escapeHtml(source);
+  try { return katex.renderToString(tex, { throwOnError: true, strict: "ignore", trust: false }); }
+  catch (_) { return escapeHtml(source); }
+}
+
+function titleHtml(title) {
+  const pieces = (text, re, found, rest) => {
+    let out = "", at = 0;
+    for (const m of text.matchAll(re)) { out += rest(text.slice(at, m.index)) + found(m); at = m.index + m[0].length; }
+    return out + rest(text.slice(at));
+  };
+  return pieces(String(title), MATHML, (m) => mathmlHtml(m[0]) || escapeHtml(m[0].replace(/<[^>]*>/g, "")),
+    (text) => pieces(text, TEX, (m) => texHtml(m[0], m[1] || m[2] || m[3]), plainTitleHtml));
+}
+
+let mathLoading = null;
+function loadMath() {   // resolves when KaTeX is there, or after 4 s or an error without it
+  if (globalThis.katex) return Promise.resolve();
+  return mathLoading || (mathLoading = new Promise((done) => {
+    const css = document.createElement("link");
+    css.rel = "stylesheet"; css.href = "/projects/arxiv/katex/katex.min.css?v=0.19.1";
+    const js = document.createElement("script");
+    js.src = "/projects/arxiv/katex/katex.min.js?v=0.19.1";
+    let left = 2;
+    const one = () => { if (--left === 0) done(); };
+    css.onload = js.onload = one;
+    css.onerror = js.onerror = () => { mathLoading = null; done(); };
+    setTimeout(done, 4000);
+    document.head.append(css, js);
+  }));
+}
+
+// ---------------------------------------------------------------------------
 // HTML
 // ---------------------------------------------------------------------------
 
@@ -277,7 +350,7 @@ function formatPaperHtml(p, isNew) {
   return '<li class="item' + (isNew ? " new" : "") + '">' +
     '<div class="item-top"><a class="paper-id" ' + ext(p.id) + '>' + escapeHtml(p.arxiv_id) + '</a>' +
     '<span class="date">' + escapeHtml(formatDot(p.published)) + '</span>' + (isNew ? NEW_LABEL : "") + '</div>' +
-    '<a class="title" ' + ext(p.id) + '>' + escapeHtml(p.title) + '</a>' +
+    '<a class="title" ' + ext(p.id) + '>' + titleHtml(p.title) + '</a>' +
     '<div class="authors">' + formatAuthorsHtml(p.authors, p.matched_authors) + '</div></li>';
 }
 
@@ -288,7 +361,7 @@ function formatCitationHtml(c, isNew) {
   // one line: date, title, authors (wraps only when the title is too long)
   return '<li class="item cite' + (isNew ? " new" : "") + '">' +
     '<span class="date">' + escapeHtml(dateStr) + '</span><span class="cite-body">' + (isNew ? NEW_LABEL : "") +
-    '<a class="title" ' + ext(link) + '>' + escapeHtml(c.title) + '</a>' +
+    '<a class="title" ' + ext(link) + '>' + titleHtml(c.title) + '</a>' +
     (lastNames.length ? '<span class="authors">' + escapeHtml(lastNames.join(", ")) + '</span>' : "") + '</span></li>';
 }
 
@@ -497,7 +570,8 @@ async function main() {
   const demo = typeof location !== "undefined" && /[?&]demo-new(?:[=&]|$)/.test(location.search);
   let shown = "";
   // Draws the lists and returns the keys that are new on this visit.
-  const draw = (v, citationError, paperError) => {
+  const draw = async (v, citationError, paperError) => {
+    if (v.citations.concat(v.papers).some((x) => hasTex(x.title))) await loadMath();
     const newKeys = markSeen(st, v.citations.map(citationKey).concat(v.papers.map(paperKey)), nowMs);
     saveState(st);
     const marked = new Set(newKeys);
@@ -512,10 +586,6 @@ async function main() {
   };
 
   const last = loadView(nowMs);
-  if (last) {
-    draw(last, "", "");
-    status.textContent = "Showing the lists from " + ago(nowMs - last.t) + " while INSPIRE is checked for new papers…";
-  }
   const view = { t: nowMs, citations: null, papers: null, listing: null };
   let citationError = "", paperError = "";
   const citationsTask = fetchJson(citationsUrl())
@@ -528,6 +598,10 @@ async function main() {
       try { view.listing = inspireListing(d, nowMs); } catch (_) { view.listing = null; }
     })
     .catch((e) => { paperError = e.message || String(e); });
+  if (last) {
+    await draw(last, "", "");
+    status.textContent = "Showing the lists from " + ago(nowMs - last.t) + " while INSPIRE is checked for new papers…";
+  }
   await Promise.all([citationsTask, papersTask]);
 
   const failed = citationError || paperError;
@@ -535,7 +609,7 @@ async function main() {
   // a list that couldn't be fetched keeps last time's content
   if (!view.citations) { view.citations = last ? last.citations : []; if (last) citationError = ""; }
   if (!view.papers) { view.papers = last ? last.papers : []; if (last) { paperError = ""; view.listing = last.listing; } }
-  const newKeys = draw(view, citationError, paperError);
+  const newKeys = await draw(view, citationError, paperError);
   if (failed) {
     status.textContent = "INSPIRE could not be reached (" + failed + ")." +
       (last ? " Showing the lists from " + ago(nowMs - last.t) + "." : "") + " Reload to try again.";
@@ -554,7 +628,7 @@ if (typeof module !== "undefined" && module.exports) {
     cleanText, normalizeNameText, buildTrackedAuthorCandidates, parseAuthorName, findMatchingTrackedAuthors,
     parseInspireDate, processRecentPapers, processCitations, formatPaperHtml, formatCitationHtml,
     renderSections, recentPapersUrl, citationsUrl, formatDot, fetchRecentPapers, beginVisit, markSeen, ago,
-    formatAuthorsHtml, listingDayOf, inspireListing, formatListingLine,
+    formatAuthorsHtml, titleHtml, hasTex, listingDayOf, inspireListing, formatListingLine,
   };
 }
 if (typeof document !== "undefined") {

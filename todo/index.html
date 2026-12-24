@@ -360,8 +360,10 @@ async function openLists(k,raw){
   revision=await record('lists');
   known=new Set(await record('known')||[]);
   const localUpdated=await record('updated')||'';
-  if(revision && localUpdated && await record('synced')){      // this browser's own copy, at once; what is new comes in settle()
-    payload=await loadPayload(revision,k);version=localUpdated;pushed=await record('pushed')??version;
+  let own=null;
+  if(revision && localUpdated && await record('synced'))own=await loadPayload(revision,k).catch(e=>{console.warn('this browser\'s copy is damaged',e);return null});
+  if(own){      // this browser's own copy, at once; what is new comes in settle()
+    payload=own;version=localUpdated;pushed=await record('pushed')??version;
   }else{
     const remote=await getJSON(DATA_PATH).catch(()=>null);
     if(remote && !(revision && !(await record('synced')) && !confirm('This browser has lists that were never synced, and GitHub already has a synced copy from another browser.\n\nOK: use the synced copy.\nCancel: keep this browser\'s lists and replace the synced copy.')))await adopt(remote,k);
@@ -486,6 +488,7 @@ function format(node,value){
   node.append(value.slice(start));
 }
 function edit([title,headers,rows],row,index){
+  const before=row&&structuredClone(row);
   const fields=$('#fields');fields.replaceChildren();
   $('#editDlg h2').textContent=row?'Edit '+headers[index]:tab>=3?'Add '+headers[0].toLowerCase():'Add task';
   const inputs=[];
@@ -501,11 +504,14 @@ function edit([title,headers,rows],row,index){
     e.preventDefault();
     const values=inputs.map(i=>i.value.trim());
     if((!row||index===0)&&!values[0])return;
-    await change(()=>{
-      if(row)row.c[index]=values[0];
-      else rows.push({c:values,done:false});
+    const ok=await change(()=>{
+      // the lists may have been replaced by another device's version while this box was open
+      const live=data[tab].slice(1).find(s=>s[2]===rows)?.[2]||data[tab].slice(1).find(s=>s[0]===title)[2];
+      const mine=row&&(live.includes(row)?row:live.find(r=>r.c[0]===before.c[0]));
+      if(mine)mine.c[index]=values[0];
+      else live.push({c:row?before.c.map((v,i)=>i===index?values[0]:v):values,done:false});
     });
-    dialog.close();
+    if(ok)dialog.close();
   };
   dialog.showModal();$('#edit').scrollTop=0;inputs[0].focus();
 }

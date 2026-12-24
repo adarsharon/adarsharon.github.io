@@ -462,7 +462,7 @@ async function refreshTab() {
   const day = new Date(); day.setHours(0, 0, 0, 0);
   const newDay = +day !== +TODAY; if (newDay) TODAY = day;
   let changed = false;
-  try { await following; if (DATA.settings.ghToken) changed = await catchUp(); } catch (e) { console.warn("could not check for changes", e); }
+  try { if (DATA.settings.ghToken) changed = await inTurn(catchUp); } catch (e) { console.warn("could not check for changes", e); }
   if ((newDay || changed) && !document.querySelector("dialog[open]")) { rebuild(); render(false); idleStatus(); }
 }
 document.addEventListener("visibilitychange", refreshTab);
@@ -528,7 +528,9 @@ async function save() {
 }
 
 /* ---------------- GitHub token: set on /pages, shared by all private pages ---------------- */
-let following = Promise.resolve();
+// Loading, updating and saving take turns, so that none of them replaces the data under another.
+let turn = Promise.resolve();
+function inTurn(job) { const p = turn.then(job); turn = p.catch(() => {}); return p; }
 async function takeToken(raw) {
   try {
     const file = await getJSON("shared/settings.json"), s = DATA.settings;
@@ -599,11 +601,15 @@ async function fetchDetail(r) {
   return Object.keys(detail).length ? { v: DETAIL_V, ...detail } : null;
 }
 async function update() {
-  await following;
+  if ($("updateBtn").disabled) return;
+  $("updateBtn").disabled = true;
+  try { await inTurn(updateRuns); } finally { $("updateBtn").disabled = false; }
+}
+async function updateRuns() {
   let s = DATA.settings || {};
   if (!s.apiKey || !s.athleteId) { openSettings(); setStatus("Add your intervals.icu details first.", "err"); return; }
   if (!s.ghToken) { setStatus("No GitHub token yet. Add one at the bottom of adarsharon.com/pages, then reload this page.", "err"); return; }
-  const btn = $("updateBtn"); btn.disabled = true; btn.classList.add("busy");
+  const btn = $("updateBtn"); btn.classList.add("busy");
   try {
     setStatus("Checking intervals.icu…");
     if (await catchUp()) s = DATA.settings;
@@ -646,7 +652,7 @@ async function update() {
     rebuild(); render(false);
     setStatus((added ? `Added ${added} new run${added > 1 ? "s" : ""}` : zonesChanged ? "Heart-rate zones updated" : "Updated") + " · saved", "ok");
   } catch (e) { setStatus(e.message || "Update failed.", "err"); }
-  finally { btn.disabled = false; btn.classList.remove("busy"); }
+  finally { btn.classList.remove("busy"); }
 }
 function setStatus(msg, kind) { const el = $("updated"); el.textContent = msg; el.className = "updated" + (kind ? " " + kind : ""); }
 function idleStatus() { const u = CORE && CORE.updated; setStatus(u ? "Updated " + new Date(u).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : ""); }
@@ -922,15 +928,14 @@ function openSettings() {
 }
 $("setupCancel").onclick = () => $("setupDlg").close();
 
-$("setupForm").addEventListener("submit", async e => {
-  e.preventDefault();
+$("setupForm").addEventListener("submit", e => { e.preventDefault(); inTurn(saveSettings); });
+async function saveSettings() {
   const err = $("setupError");
   const athlete = $("setAthlete").value.trim(), apiKey = $("setApiKey").value.trim();
   if (athlete && !/^i?\d+$/.test(athlete)) { err.textContent = "The athlete ID looks like i123456."; return; }
   $("setupSave").disabled = true; $("setupSave").textContent = "Saving…"; err.textContent = "";
   let before = { settings: { ...(DATA.settings || {}) } };
   try {
-    await following;
     if (await catchUp()) { before = { settings: { ...DATA.settings } }; rebuild(); render(false); }
     DATA.settings = { ...(DATA.settings || {}), athleteId: athlete, apiKey };
     const saved = await save();
@@ -940,7 +945,7 @@ $("setupForm").addEventListener("submit", async e => {
     DATA.settings = before.settings;
     err.textContent = ex.message || "Saving failed.";
   } finally { $("setupSave").disabled = false; $("setupSave").textContent = "Save"; }
-});
+}
 
 /* ---------------- races and race history ---------------- */
 let editingRace = null;
@@ -955,11 +960,11 @@ function openRace(id) {
 }
 $("addRaceBtn").onclick = () => openRace(null);
 $("raceCancel").onclick = () => $("raceDlg").close();
-async function saveWith(mutate, errEl, btn) {
+const saveWith = (...args) => inTurn(() => saveChange(...args));
+async function saveChange(mutate, errEl, btn) {
   btn.disabled = true; errEl.textContent = "";
   let snapshot = JSON.stringify({ races: DATA.races, history: DATA.history });
   try {
-    await following;
     if (await catchUp()) snapshot = JSON.stringify({ races: DATA.races, history: DATA.history });
     mutate(); await save(); rebuild(); render(false); idleStatus(); return true;
   } catch (ex) { const s = JSON.parse(snapshot); DATA.races = s.races; DATA.history = s.history; errEl.textContent = ex.message || "Saving failed."; return false; }
@@ -1025,7 +1030,7 @@ function openApp() {
     open: async raw => {
       try { await decryptAll(); } catch (e) { console.error(e); throw new Error("Your data couldn't be loaded (" + (e.message || e) + ")." + reload); }
       try { openApp(); } catch (e) { console.error(e); $("app").hidden = true; throw new Error("The page hit an error while drawing (" + (e.message || e) + ")." + reload); }
-      following = takeToken(raw); following.then(refreshTab);
+      inTurn(() => takeToken(raw)).then(refreshTab);
     },
   });
 })();
