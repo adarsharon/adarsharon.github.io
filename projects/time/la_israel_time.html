@@ -53,7 +53,7 @@ permalink: /time/
  .strip{margin-top:20px}
  .strip-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:.68em;color:#646f6d;margin-bottom:6px}
  .strip-head b{color:#253438;font-weight:600}
- .strip-grid{display:grid;grid-template-columns:50px repeat(24,minmax(0,1fr));gap:2px 1px;align-items:center}
+ .strip-grid{display:grid;grid-template-columns:minmax(50px,max-content) repeat(24,minmax(0,1fr));gap:2px 1px;align-items:center}
  .strip-label{font-size:.55em;font-weight:700;color:#46615c;text-transform:uppercase;letter-spacing:.04em}
  .cell{font:inherit;font-size:.55em;font-weight:500;height:26px;padding:0;border:0;border-radius:0;background:#efede7;color:#5c6765;cursor:pointer;
        font-variant-numeric:tabular-nums;display:flex;align-items:center;justify-content:center;overflow:visible;white-space:nowrap}
@@ -72,7 +72,8 @@ permalink: /time/
  ::selection{background:#d8c6b8;color:#253438}
  @media (max-width:560px){
   .card{padding:14px 16px 50px}
-  .strip-grid{grid-template-columns:42px repeat(24,minmax(0,1fr))}
+  .strip-grid{grid-template-columns:minmax(42px,max-content) repeat(24,minmax(0,1fr))}
+  .strip-label{padding-right:3px}
   .cell:not(.tick){color:transparent}
  }
 </style></head><body>
@@ -115,5 +116,5 @@ permalink: /time/
  <p class="overlap" id="overlap"></p>
 </div>
 </div>
-<script src="/projects/time/la_israel_time.js?v=3"></script>
+<script src="/projects/time/la_israel_time.js?v=4"></script>
 </body></html>

@@ -1,5 +1,5 @@
 /*
- * LA <-> Israel (or Japan, ...) time converter: adarsharon.com/time
+ * LA <-> Israel (or Japan, New York, London, ...) time converter: adarsharon.com/time
  *
  * Clicking the name of the other place, in the title or in its box, switches to another one from
  * PLACES below; the browser remembers the choice.
@@ -21,9 +21,12 @@
 const LA = "America/Los_Angeles";
 // The places to choose from, in this order. To add one, add a line: any key, the name to show, its IANA
 // time zone, and the abbreviations for its UTC offsets in minutes (without them the page writes e.g. UTC+8).
+// "short" is an optional shorter name for the hour strip.
 const PLACES = {
   il: { name: "Israel", tz: "Asia/Jerusalem", abbrev: { 120: "IST", 180: "IDT" } },
   jp: { name: "Japan", tz: "Asia/Tokyo", abbrev: { 540: "JST" } },
+  ny: { name: "New York", short: "NY", tz: "America/New_York", abbrev: { "-300": "EST", "-240": "EDT" } },
+  ldn: { name: "London", tz: "Europe/London", abbrev: { 0: "GMT", 60: "BST" } },
 };
 const PLACE_KEY = "time-place";   // where the browser remembers the choice
 const HOURS = Array.from({ length: 24 }, (_, h) => String(h).padStart(2, "0"));
@@ -183,7 +186,7 @@ function setup() {
     $("strip_grid").innerHTML =
       '<span class="strip-label">LA</span>' + cols.map((c) => cell(c, "la")).join("") +
       "<span></span>" + cols.map(bar).join("") +
-      '<span class="strip-label">' + CITY.to.name + '</span>' + cols.map((c) => cell(c, "to")).join("");
+      '<span class="strip-label">' + (CITY.to.short || CITY.to.name) + '</span>' + cols.map((c) => cell(c, "to")).join("");
     const work = overlapRuns(cols, "work"), awake = overlapRuns(cols, "awake");
     $("overlap").textContent = work.length
       ? "Working hours overlap: " + work.map(runText).join("; ") + "."
