@@ -592,12 +592,19 @@ function addGrip(cell,tr,rows,r){
     frame=requestAnimationFrame(scroll);
   };
 }
+// a reload stays on the tab that was open (remembered by name, for this browser tab only)
+const TAB_KEY='todo:tab';let tabRestored=false;
 function render(){
   grips=new Map();
+  if(!tabRestored){
+    tabRestored=true;
+    try{const j=data.findIndex(([name])=>name===sessionStorage.getItem(TAB_KEY));if(j>=0)tab=j}catch{}
+  }
+  if(!data[tab])tab=0;
   const nav=$('nav'),content=$('#content');
   nav.replaceChildren();content.replaceChildren();
   data.forEach(([name],i)=>{
-    const b=button(nav,name,()=>{tab=i;show=false;render()});
+    const b=button(nav,name,()=>{tab=i;show=false;try{sessionStorage.setItem(TAB_KEY,name)}catch{};render()});
     b.setAttribute('aria-pressed',String(tab===i));
   });
   const completed=$('#completed'),finished=[];
