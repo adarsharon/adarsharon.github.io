@@ -37,7 +37,7 @@ if (cmd === "open") {
 <style>body { margin: 0; background: #f8f7f3; }</style>
 </head>
 <body>
-<script src="/tools/site-lock.js?v=4"></script>
+<script src="/tools/site-lock.js?v=5"></script>
 <script>
 // The page is stored encrypted (AES-256-GCM, key from the password by PBKDF2-SHA256);
 // it is decrypted in the browser and never sent anywhere.

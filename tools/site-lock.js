@@ -1,12 +1,12 @@
-/* The lock shared by the private pages (/pages, /todo, /running).
-   One password opens all three (one key, made from the password with one salt), so unlocking any of them on a device
+/* The lock shared by the private pages (/pages, /todo, /running, /seminars).
+   One password opens them all (one key, made from the password with one salt), so unlocking any of them on a device
    unlocks the others too, and Lock locks them all. One GitHub token saves for all of them. Both are set at the bottom of /pages.
    The token is kept encrypted in shared/settings.json. Used by the pages themselves and by tools/change-password.mjs. */
 (function (root) {
   "use strict";
   if (root.SiteLock) return;
   const C = root.crypto, ITER = 600000, REPO = "adarsharon/adarsharon.github.io", BRANCH = "main", STORE = "pages:key";
-  const SHARED = "shared/settings.json", PAGES = "pages.html", TODO = "todo/index.html", LISTS = "todo/data.json", CORE = "running/data/core.json";
+  const SHARED = "shared/settings.json", PAGES = "pages.html", TODO = "todo/index.html", LISTS = "todo/data.json", CORE = "running/data/core.json", TALKS = "seminars/data.json";
   const text = u => new TextDecoder().decode(u), utf8 = s => new TextEncoder().encode(s), rnd = n => C.getRandomValues(new Uint8Array(n));
   const un = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
   const b64 = a => { let s = ""; const u = new Uint8Array(a); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
@@ -116,6 +116,10 @@
     out[PAGES] = once(page, line[0], "const P = " + JSON.stringify({ ...P, iv: b64(s.iv), data: b64(s.ct) }) + ";");
     const shared = await read(SHARED);
     if (shared != null) out[SHARED] = await sealSettings(newRaw, P.salt, await attempt("The saved token opens with a different password. Nothing was changed.", () => openSettings(oldRaw, JSON.parse(shared))));
+
+    // the seminars page: which sheet it reads
+    const talks = await read(TALKS);
+    if (talks != null) out[TALKS] = await sealSettings(newRaw, P.salt, await attempt("The seminars page opens with a different password. Nothing was changed.", () => openSettings(oldRaw, JSON.parse(talks))));
 
     // the to-do page: blobs are salt(16) | iv(12) | ciphertext
     let html = await need(TODO);

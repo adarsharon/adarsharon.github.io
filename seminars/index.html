@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Seminars</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/eb-garamond-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts/fonts.css?v=1">
+<style>
+:root {
+  --paper: #f8f7f3; --paper-dark: #f1efe9; --white: #fffefa;
+  --ink: #253438; --ink2: #394c50; --muted: #646f6d;
+  --line: #dbdfda; --line-dark: #bac7c0;
+  --orange: #ad6a49; --orange-text: #a16244; --green: #46615c; --green-soft: #e4ebe7;
+  --serif: "EB Garamond", Georgia, "Times New Roman", serif;
+  --sans: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+[hidden] { display: none !important; }
+body { background: var(--paper); color: var(--ink); font: 400 15px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+
+.topbar { position: sticky; top: 0; z-index: 30; height: 60px; display: flex; align-items: center; gap: 14px; padding: 0 22px; background: var(--ink); color: var(--white); }
+.brand { font: 500 22px/1 var(--serif); text-decoration: none; white-space: nowrap; }
+.here { font: 400 15px/1 var(--sans); color: #d5ddd9; white-space: nowrap; margin-left: -6px; }
+.spacer { flex: 1; }
+.update-btn { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--orange); background: var(--orange); color: var(--white); padding: 8px 15px; font-weight: 600; font-size: 13px; cursor: pointer; flex: none; }
+.update-btn:hover { background: #96593c; border-color: #96593c; }
+.update-btn:disabled { opacity: .7; cursor: progress; }
+.update-btn svg { width: 14px; height: 14px; }
+.update-btn.busy svg { animation: spin .9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.lock-btn { flex: none; padding: 8px 14px; border: 1px solid #81918e; background: none; color: var(--white); font: 500 14px var(--sans); cursor: pointer; }
+.lock-btn:hover { border-color: var(--white); }
+
+main { width: min(1160px, 93%); margin: 34px auto 64px; }
+h1 { font: 400 clamp(32px, 4.4vw, 50px)/1 var(--serif); letter-spacing: -.015em; margin: 0 0 10px; }
+h2 { font: 400 28px/1.2 var(--serif); margin: 38px 0 12px; }
+.status { margin: 0; color: var(--muted); }
+.status.err { color: #9c3542; font-weight: 600; }
+
+table { width: 100%; border-collapse: collapse; table-layout: fixed; background: var(--white); border: 1px solid var(--line); }
+th, td { text-align: left; vertical-align: top; padding: 12px 14px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+th { font-size: 12.5px; font-weight: 600; background: var(--paper-dark); color: var(--green); }
+th:nth-child(1) { width: 128px; } th:nth-child(2) { width: 27%; } th:nth-child(3) { width: 96px; } th:nth-child(4) { width: 132px; } th:nth-child(5) { width: 156px; }
+td:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.name { font: 500 19px/1.25 var(--serif); }
+.from { display: block; color: var(--muted); font-size: 13.5px; }
+.mail { display: block; font-size: 13px; color: var(--orange-text); text-underline-offset: 3px; }
+.ticks { list-style: none; margin: 0; padding: 0; font-size: 13px; line-height: 1.6; color: var(--muted); }
+.ticks li::before { content: "○"; display: inline-block; width: 1.4em; }
+.ticks .on { color: var(--green); font-weight: 600; }
+.ticks .on::before { content: "✓"; }
+.quiet td { color: var(--muted); background: var(--paper); }
+.quiet .name { color: var(--muted); }
+.free .name { color: var(--orange-text); }
+.special td:first-child, .special td:nth-child(4) { background: #f6ece5; }
+.next td:first-child { box-shadow: inset 4px 0 0 var(--orange); }
+.tag { display: block; color: var(--orange-text); font-weight: 600; font-size: 12.5px; }
+.sheet-notes { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line-dark); }
+.sheet-notes li { padding: 9px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.sheet-notes a, footer a { color: var(--orange-text); text-underline-offset: 3px; }
+.setup { max-width: 560px; margin-top: 26px; padding: 24px 26px; background: var(--white); border: 1px solid var(--line-dark); border-top: 4px solid var(--ink); }
+.setup label { display: block; font-size: 12.5px; font-weight: 600; color: var(--ink2); }
+.setup input { display: block; width: 100%; margin: 5px 0 14px; padding: 10px 11px; border: 1px solid var(--line-dark); background: var(--white); color: var(--ink); font: 400 16px var(--sans); }
+.setup p { margin: 0 0 14px; font-size: 13.5px; color: var(--muted); }
+.setup button { padding: 10px 20px; border: 1px solid var(--ink); background: var(--ink); color: var(--white); font-weight: 600; cursor: pointer; }
+.setup button:disabled { opacity: .6; cursor: progress; }
+footer button { margin-left: 18px; padding: 0; border: 0; background: none; color: var(--green); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+footer { margin-top: 34px; border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; }
+
+@media (max-width: 800px) {
+  .topbar { height: 52px; padding: 0 4%; gap: 9px; }
+  .brand { font-size: 20px; }
+  .here { margin-left: -3px; }
+  main { margin: 24px auto 44px; }
+  table, tbody, tr, td { display: block; }
+  thead { display: none; }
+  table { border: 0; background: none; }
+  tr { background: var(--white); border: 1px solid var(--line); padding: 12px 14px; margin-bottom: 12px; }
+  tr.quiet { background: var(--paper); }
+  tr.next { border-left: 4px solid var(--orange); }
+  td, .quiet td, .special td:first-child, .special td:nth-child(4) { border: 0; padding: 0; background: none; }
+  .next td:first-child { box-shadow: none; }
+  td:first-child { color: var(--muted); font-size: 13.5px; }
+  td:empty { display: none; }
+  td:nth-child(n+3) { margin-top: 7px; font-size: 14px; }
+  td:nth-child(n+3)[data-title]::before { content: attr(data-title) ": "; color: var(--muted); }
+  .tag { display: inline; margin-left: 8px; }
+  .ticks { display: flex; flex-wrap: wrap; gap: 0 14px; }
+}
+@media (max-width: 415px) { .update-btn .word { display: none; } .update-btn { gap: 0; padding: 8px 11px; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+</head>
+<body>
+<div id="app" hidden>
+<header class="topbar">
+  <a class="brand" href="/pages">Adar Sharon</a><span class="here">/ Seminars</span>
+  <div class="spacer"></div>
+  <button class="update-btn" id="update" aria-label="Update from the sheet"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2.5v3h-3"/></svg><span class="word">Update</span></button>
+  <button class="lock-btn" id="lock">Lock</button>
+</header>
+<main>
+  <h1 id="title">Seminars</h1>
+  <p class="status" id="status" role="status"></p>
+  <form class="setup" id="setup" hidden>
+    <label>Google Sheets link<input id="link" type="url" required autocomplete="off" spellcheck="false" placeholder="https://docs.google.com/spreadsheets/d/…"></label>
+    <p>Open the tab with the schedule and copy its address. The sheet has to be viewable by anyone with the link. The link is saved encrypted.</p>
+    <button id="saveLink">Save</button>
+  </form>
+  <div id="content"></div>
+  <footer><a id="open" target="_blank" rel="noopener noreferrer">Open the Google Sheet</a><button id="change">Use a different sheet</button></footer>
+</main>
+</div>
+<script src="/tools/site-lock.js?v=5"></script>
+<script>
+"use strict";
+// This file holds no data. Which sheet to read is stored encrypted in seminars/data.json, opened by the same password as
+// the other private pages. The schedule itself is read from the sheet each time the page opens or Update is pressed;
+// the last copy is kept, encrypted, in this browser and shown while a new one loads.
+const $ = id => document.getElementById(id), LAST = "seminars:last", KEPT = "seminars:file", DATA = "seminars/data.json", STALE = 10 * 60e3;
+let raw, source, file, shared, shownAt = 0, loading = false;
+
+/* ---- reading the sheet ---- */
+function parseCSV(s) {
+  const rows = []; let row = [], cell = "", quoted = false;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (quoted) { if (c === '"') { if (s[i + 1] === '"') { cell += c; i++; } else quoted = false; } else cell += c; }
+    else if (c === '"') quoted = true;
+    else if (c === ",") { row.push(cell); cell = ""; }
+    else if (c === "\n") { row.push(cell); rows.push(row); row = []; cell = ""; }
+    else if (c !== "\r") cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows.map(r => r.map(x => x.trim()));
+}
+function toDate(s) { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s || ""); return m ? new Date(+m[3], m[1] - 1, +m[2]) : null; }
+// This academic year (from August 1) and everything after it, in the sheet's own order.
+// Columns are found by their headings, so they can be moved around in the sheet.
+function schedule(csv, now = new Date()) {
+  const rows = parseCSV(csv), head = (rows[0] || []).map(h => h.toLowerCase());
+  const col = start => head.findIndex(h => h.startsWith(start));
+  const at = { speaker: col("speaker"), from: col("affiliation"), email: col("email"), host: col("host"), time: col("time"), zone: col("guest"), virtual: col("virtual"), travel: col("travel"), room: col("accom"), abstract: col("title"), notes: col("notes") };
+  if (at.speaker < 0) throw Error("The sheet's headings have changed: there is no “speaker” column.");
+  const year = now.getFullYear() - (now.getMonth() < 7 ? 1 : 0), begin = new Date(year, 7, 1);
+  let first = 1; rows.forEach((r, i) => { const d = i && toDate(r[0]); if (d && d < begin) first = i + 1; });
+  const talks = [], notes = [];
+  for (const r of rows.slice(first)) {
+    const date = toDate(r[0]);
+    if (date) { const t = { date }; for (const k in at) t[k] = at[k] < 0 ? "" : r[at[k]] || ""; talks.push(t); }
+    else { const text = r.filter(x => x && !/^(TRUE|FALSE)$/.test(x)).join(" "); if (text) notes.push(text); }
+  }
+  return { year, talks, notes };
+}
+
+/* ---- showing it ---- */
+function el(tag, cls, ...kids) { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids.filter(Boolean)); return e; }
+function linked(text) {
+  return text.split(/(https?:\/\/\S+)/).map((p, i) => { if (i % 2 === 0) return p; const a = el("a", "", p); a.href = p; a.rel = "noopener noreferrer"; a.target = "_blank"; return a; });
+}
+function table(talks, today, next) {
+  const body = el("tbody");
+  for (const t of talks) {
+    const off = /\bbreak\b|thanksgiving|holiday|no seminar/i.test(t.speaker), past = t.date < today;
+    const slot = [t.virtual, t.travel, t.room, t.abstract].some(Boolean);         // the sheet has tick boxes on days that can have a talk
+    const free = !t.speaker && slot && !past, maybe = /\?/.test(t.speaker);
+    const day = t.date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+    const who = el("td", "", el("span", "name", t.speaker || (free ? "Open" : "No seminar")), t.from && el("span", "from", t.from));
+    if (/^\S+@\S+$/.test(t.email)) { const a = el("a", "mail", t.email); a.href = "mailto:" + t.email; who.append(a); }
+    const ticks = el("ul", "ticks", ...[["Travel", t.travel], ["Accommodation", t.room], ["Title, abstract", t.abstract]].map(([n, v]) => { const li = el("li", v === "TRUE" ? "on" : "", n); li.setAttribute("aria-label", n + (v === "TRUE" ? ": done" : ": not yet")); return li; }));
+    const real = t.speaker && !off && !maybe;
+    const when = [t.time, t.zone && `guest: ${t.zone}`, t.virtual === "TRUE" && "virtual"].filter(Boolean).join(", ");
+    const cells = [el("td", "", day, t === next && el("span", "tag", +t.date === +today ? "Today" : "Next")), who, el("td", "", t.host), el("td", "", when), el("td", "", real ? ticks : ""), el("td", "", ...linked(t.notes))];
+    if (t.host) cells[2].dataset.title = "Host"; if (when) cells[3].dataset.title = "Time"; if (t.notes) cells[5].dataset.title = "Notes";
+    const special = real && t.date.getDay() !== 2;                                 // Tuesday is the regular day
+    body.append(el("tr", [off || (!t.speaker && !free) ? "quiet" : "", free || maybe ? "free" : "", special ? "special" : "", t === next ? "next" : ""].filter(Boolean).join(" "), ...cells));
+  }
+  return el("table", "", el("thead", "", el("tr", "", ...["Date", "Speaker", "Host", "Time", "Arranged", "Notes"].map(h => { const th = el("th", "", h); th.scope = "col"; return th; }))), body);
+}
+function show(csv) {
+  const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate()), { year, talks, notes } = schedule(csv, now);
+  const coming = talks.filter(t => t.date >= today), earlier = talks.filter(t => t.date < today);
+  const next = coming.find(t => t.speaker && !/\?|\bbreak\b|thanksgiving|holiday|no seminar/i.test(t.speaker));
+  $("title").textContent = `Seminars ${year}–${String(year + 1).slice(2)}`;
+  const out = [];
+  if (coming.length) out.push(el("h2", "", "Coming up"), table(coming, today, next));
+  if (earlier.length) out.push(el("h2", "", "Earlier this year"), table(earlier, today));
+  if (notes.length) out.push(el("h2", "", "Notes below the schedule"), el("ul", "sheet-notes", ...notes.map(n => el("li", "", ...linked(n)))));
+  if (!talks.length) out.push(el("p", "", "The sheet has no seminars for this year yet."));
+  $("content").replaceChildren(...out);
+}
+function say(text, bad) { $("status").textContent = text; $("status").className = "status" + (bad ? " err" : ""); }
+const clock = at => new Date(at).toLocaleString("en-US", { ...(new Date(at).toDateString() === new Date().toDateString() ? {} : { weekday: "short", month: "short", day: "numeric" }), hour: "numeric", minute: "2-digit" });
+
+async function read(from) {
+  try {
+    const r = await fetch(`https://docs.google.com/spreadsheets/d/${from.sheet}/export?format=csv&gid=${from.gid}`, { credentials: "omit", cache: "no-store" });
+    if (!r.ok || !/csv/.test(r.headers.get("content-type"))) throw Error(r.status);
+    return await r.text();
+  } catch { throw Error("Couldn't read the sheet. Check your connection, and that the sheet can still be viewed by anyone with the link."); }
+}
+async function update() {
+  if (loading) return;
+  loading = true; $("update").disabled = true; $("update").classList.add("busy");
+  if (!shownAt) say("Reading the sheet…");
+  try {
+    const csv = await read(source);
+    show(csv); shownAt = Date.now(); say("Updated from the sheet " + clock(shownAt));
+    try { localStorage.setItem(LAST, await SiteLock.sealSettings(raw, file.salt, { csv, at: shownAt })); } catch {}
+  } catch (e) { console.warn(e); say(e.message + (shownAt ? ` Showing the copy from ${clock(shownAt)}.` : ""), true); }
+  loading = false; $("update").disabled = false; $("update").classList.remove("busy");
+}
+
+/* ---- which sheet ---- */
+function askForSheet(text) { $("setup").hidden = false; say(text); $("link").focus(); }
+$("setup").onsubmit = async ev => {
+  ev.preventDefault(); $("saveLink").disabled = true; say("Checking the sheet…");
+  try {
+    const id = /\/d\/([\w-]{20,})/.exec($("link").value), gid = /[?#&]gid=(\d+)/.exec($("link").value);
+    if (!id) throw Error("That isn't a Google Sheets link.");
+    const chosen = { sheet: id[1], gid: gid ? gid[1] : "0" };
+    schedule(await read(chosen));                                                  // throws if it can't be read or isn't a schedule
+    shared ||= await getJSON(SiteLock.SHARED);
+    const token = shared && await SiteLock.token(shared, raw);
+    if (!token) throw Error("No GitHub token yet. Add one at the bottom of adarsharon.com/pages, then try again.");
+    say("Saving…");
+    const sealed = await SiteLock.sealSettings(raw, (file || shared).salt, chosen);
+    await SiteLock.github(token).save(async readRepo => ({ [DATA]: sealed, ...(await listed(readRepo)) }));
+    try { localStorage.setItem(KEPT, sealed); localStorage.removeItem(LAST); } catch {}    // the site takes a minute to publish it
+    file = JSON.parse(sealed); source = chosen; shownAt = 0; $("setup").hidden = true; $("content").replaceChildren(); begin();
+  } catch (e) { console.warn(e); say(e.message, true); }
+  $("saveLink").disabled = false;
+};
+// The first save also adds this page to the private list on /pages: a copy of the row for /running, with its own address and text.
+async function listed(readRepo) {
+  const path = "pages.html", page = await readRepo(path), line = page && page.match(/const P = (\{[^\n]*\});/);
+  if (!line) return {};
+  const bin = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), P = JSON.parse(line[1]);
+  const key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
+  const html = new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: bin(P.iv) }, key, bin(P.data))), doc = new DOMParser().parseFromString(html, "text/html");
+  const link = to => [...doc.querySelectorAll("a[href]")].find(a => new RegExp("(^|adarsharon\\.com)/" + to + "/?$").test(a.getAttribute("href")));
+  const from = link("running"), other = link("todo");
+  if (link("seminars") || !from || !other) return {};
+  let row = from; while (row.parentElement && !row.parentElement.contains(other)) row = row.parentElement;
+  const old = row.outerHTML, texts = [...row.querySelectorAll("*")].filter(e => !e.children.length && e.textContent.trim() && !from.contains(e));
+  if (html.split(old).length !== 2 || texts.length !== 1) return {};             // not laid out as expected: leave /pages alone
+  texts[0].textContent = "Seminar schedule for this year, read live from the Google Sheet.";
+  const made = row.outerHTML.replaceAll("/running", "/seminars");
+  const iv = crypto.getRandomValues(new Uint8Array(12)), text = new TextEncoder().encode(html.replace(old, () => old + "\n" + made));
+  const data = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, text);
+  return { [path]: page.replace(line[0], () => "const P = " + JSON.stringify({ ...P, iv: SiteLock.b64(iv), data: SiteLock.b64(data) }) + ";") };
+}
+
+const getJSON = async path => { try { const r = await fetch(`/${path}?t=${Date.now()}`, { cache: "no-store" }); return r.ok ? await r.json() : r.status === 404 ? null : undefined; } catch { return undefined; } };
+async function begin() {
+  $("change").hidden = false;
+  $("open").hidden = false; $("open").href = `https://docs.google.com/spreadsheets/d/${source.sheet}/edit#gid=${source.gid}`;
+  try { const last = await SiteLock.openSettings(raw, JSON.parse(localStorage.getItem(LAST))); show(last.csv); shownAt = last.at; say("Showing the copy from " + clock(shownAt) + ". Updating…"); } catch {}
+  update();
+}
+$("update").onclick = () => { if (source) update(); };
+$("lock").onclick = SiteLock.lock;
+$("change").onclick = () => askForSheet("Paste the link of the other sheet.");
+document.addEventListener("visibilitychange", () => { if (!document.hidden && source && Date.now() - shownAt > STALE) update(); });
+(async () => {
+  file = await getJSON(DATA);
+  try { const kept = JSON.parse(localStorage.getItem(KEPT)); if (kept && (!file || kept.updated > file.updated)) file = kept; } catch {}
+  if (file === null) shared = await getJSON(SiteLock.SHARED);                      // no sheet chosen yet: the password is checked against the shared settings
+  SiteLock.start({
+    name: "Seminars",
+    salt: () => { const f = file || shared; if (!f) throw Error("Couldn't load the page's data. Check your connection and reload."); return f.salt; },
+    check: async key => { if (file) source = await SiteLock.openSettings(key, file); else await SiteLock.openSettings(key, shared); },
+    open: async key => {
+      raw = key; $("app").hidden = false;
+      if (source) begin(); else { $("open").hidden = $("change").hidden = true; askForSheet("Choose the sheet to show. This is needed once."); }
+    },
+  });
+})();
+</script>
+</body>
+</html>
