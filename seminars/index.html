@@ -145,20 +145,40 @@ function parseCSV(s) {
   if (cell || row.length) { row.push(cell); rows.push(row); }
   return rows.map(r => r.map(x => x.trim()));
 }
-function toDate(s) { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s || ""); return m ? new Date(+m[3], m[1] - 1, +m[2]) : null; }
+// 1/19/2027, 1/19/27, 1/19 (this academic year), 2027-01-19, Jan 19, Tue Jan 19 2027, 19 January 2027
+function toDate(s, year) {
+  s = (s || "").trim(); let m, y, mo, d;
+  if ((m = /^(\d{1,2})[\/.](\d{1,2})(?:[\/.](\d{2}|\d{4}))?$/.exec(s))) [, mo, d, y] = m;
+  else if ((m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s))) [, y, mo, d] = m;
+  else {
+    const t = s.toLowerCase().replace(/^(mon|tue|wed|thu|fri|sat|sun)[a-z]*[.,]?\s+/, ""), name = "(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?", tail = "(?:st|nd|rd|th)?(?:,?\\s+(\\d{4}))?$";
+    if ((m = new RegExp("^" + name + "\\s+(\\d{1,2})" + tail).exec(t))) [, mo, d, y] = m;
+    else if ((m = new RegExp("^(\\d{1,2})(?:st|nd|rd|th)?\\s+" + name + "(?:,?\\s+(\\d{4}))?$").exec(t))) [, d, mo, y] = m;
+    else return null;
+    mo = "janfebmaraprmayjunjulaugsepoctnovdec".indexOf(mo) / 3 + 1;
+  }
+  y = y ? +y + (y.length === 2 ? 2000 : 0) : +mo >= 8 ? year : year + 1;
+  const out = new Date(y, mo - 1, +d);
+  return out.getMonth() === mo - 1 ? out : null;                                   // not 2/30
+}
 // This academic year (from August 1) and everything after it, in the sheet's own order.
-// Columns are found by their headings, so they can be moved around in the sheet.
+// Columns are found by their headings, and the date column by its dates, so they can be moved around in the sheet.
 function schedule(csv, now = new Date()) {
-  const rows = parseCSV(csv), head = (rows[0] || []).map(h => h.toLowerCase());
-  const col = start => head.findIndex(h => h.startsWith(start));
-  const at = { speaker: col("speaker"), from: col("affiliation"), email: col("email"), host: col("host"), time: col("time"), zone: col("guest"), virtual: col("virtual"), travel: col("travel"), room: col("accom"), abstract: col("title"), notes: col("notes") };
-  if (at.speaker < 0) throw Error("The sheet's headings have changed: there is no “speaker” column.");
   const year = now.getFullYear() - (now.getMonth() < 7 ? 1 : 0), begin = new Date(year, 7, 1);
-  let first = 1; rows.forEach((r, i) => { const d = i && toDate(r[0]); if (d && d < begin) first = i + 1; });
+  const all = parseCSV(csv), top = all.findIndex(r => r.some(h => /^speaker/i.test(h)));
+  if (top < 0) throw Error("The sheet's headings have changed: there is no “speaker” column.");
+  const head = all[top].map(h => h.toLowerCase()), rows = all.slice(top + 1), col = start => head.findIndex(h => h.startsWith(start));
+  const at = { speaker: col("speaker"), from: col("affiliation"), email: col("email"), host: col("host"), time: col("time"), zone: col("guest"), virtual: col("virtual"), travel: col("travel"), room: col("accom"), abstract: col("title"), notes: col("notes") };
+  const count = head.map((_, c) => rows.filter(r => toDate(r[c], year)).length), dates = count.indexOf(Math.max(...count));
+  // The sheet also holds earlier years. This year starts at the row that best separates old dates from new ones, so a
+  // mistyped year puts one row out of place and doesn't move the start.
+  const is = rows.map(r => { const d = toDate(r[dates], year); return d && (d < begin ? -1 : 1); });
+  let first = 0, score = is.filter(x => x === -1).length, best = score;            // misplaced rows if everything counted as this year
+  is.forEach((x, i) => { score += x || 0; if (score < best) { best = score; first = i + 1; } });
   const talks = [], notes = [];
   for (const r of rows.slice(first)) {
-    const date = toDate(r[0]);
-    if (date) { const t = { date }; for (const k in at) t[k] = at[k] < 0 ? "" : r[at[k]] || ""; talks.push(t); }
+    const date = toDate(r[dates], year);
+    if (date) { const t = { date, odd: date < begin }; for (const k in at) t[k] = at[k] < 0 ? "" : r[at[k]] || ""; talks.push(t); }
     else { const text = r.filter(x => x && !/^(TRUE|FALSE)$/.test(x)).join(" "); if (text) notes.push(text); }
   }
   return { year, talks, notes };
@@ -175,13 +195,13 @@ function table(talks, today, next) {
     const off = /\bbreak\b|thanksgiving|holiday|no seminar/i.test(t.speaker), past = t.date < today;
     const slot = [t.virtual, t.travel, t.room, t.abstract].some(Boolean);         // the sheet has tick boxes on days that can have a talk
     const free = !t.speaker && slot && !past, maybe = /\?/.test(t.speaker);
-    const day = t.date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+    const day = t.date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", ...(t.odd ? { year: "numeric" } : {}) });
     const who = el("td", "", el("span", "name", t.speaker || (free ? "Open" : "No seminar")), t.from && el("span", "from", t.from));
     if (/^\S+@\S+$/.test(t.email)) { const a = el("a", "mail", t.email); a.href = "mailto:" + t.email; who.append(a); }
     const ticks = el("ul", "ticks", ...[["Travel", t.travel], ["Accommodation", t.room], ["Title, abstract", t.abstract]].map(([n, v]) => { const li = el("li", v === "TRUE" ? "on" : "", n); li.setAttribute("aria-label", n + (v === "TRUE" ? ": done" : ": not yet")); return li; }));
     const real = t.speaker && !off && !maybe;
     const when = [t.time, t.zone && `guest: ${t.zone}`, t.virtual === "TRUE" && "virtual"].filter(Boolean).join(", ");
-    const cells = [el("td", "", day, t === next && el("span", "tag", +t.date === +today ? "Today" : "Next")), who, el("td", "", t.host), el("td", "", when), el("td", "", real ? ticks : ""), el("td", "", ...linked(t.notes))];
+    const cells = [el("td", "", day, t === next && el("span", "tag", +t.date === +today ? "Today" : "Next"), t.odd && el("span", "tag", "Check the year")), who, el("td", "", t.host), el("td", "", when), el("td", "", real ? ticks : ""), el("td", "", ...linked(t.notes))];
     if (t.host) cells[2].dataset.title = "Host"; if (when) cells[3].dataset.title = "Time"; if (t.notes) cells[5].dataset.title = "Notes";
     const special = real && t.date.getDay() !== 2;                                 // Tuesday is the regular day
     body.append(el("tr", [off || (!t.speaker && !free) ? "quiet" : "", free || maybe ? "free" : "", special ? "special" : "", t === next ? "next" : ""].filter(Boolean).join(" "), ...cells));
@@ -190,8 +210,8 @@ function table(talks, today, next) {
 }
 function show(csv) {
   const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate()), { year, talks, notes } = schedule(csv, now);
-  const coming = talks.filter(t => t.date >= today), earlier = talks.filter(t => t.date < today);
-  const next = coming.find(t => t.speaker && !/\?|\bbreak\b|thanksgiving|holiday|no seminar/i.test(t.speaker));
+  const coming = talks.filter(t => t.odd || t.date >= today), earlier = talks.filter(t => !t.odd && t.date < today);
+  const next = coming.filter(t => !t.odd).sort((a, b) => a.date - b.date).find(t => t.speaker && !/\?|\bbreak\b|thanksgiving|holiday|no seminar/i.test(t.speaker));
   $("title").textContent = `Seminars ${year}–${String(year + 1).slice(2)}`;
   const out = [];
   if (coming.length) out.push(el("h2", "", "Coming up"), table(coming, today, next));
