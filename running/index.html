@@ -80,6 +80,7 @@ a { color: inherit; }
 .cal .dow { background: var(--green-soft); font-size: 12.5px; font-weight: 600; color: var(--green); padding: 8px 9px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line-dark); }
 .cal .dow.week { background: #d6e0db; }
 .day, .wk { min-height: 132px; padding: 7px 7px 9px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); position: relative; min-width: 0; }
+.day .planned { display: block; margin-top: 5px; color: var(--muted); opacity: .8; font: 400 clamp(11px, 1.2vw, 14px) var(--sans); font-variant-numeric: tabular-nums; }
 .day .n { font-size: 12.5px; color: var(--muted); }
 .day.out { background: repeating-linear-gradient(135deg, transparent 0 7px, rgba(219,223,218,.45) 7px 8px); }
 .day.out .n { opacity: .55; }
@@ -219,8 +220,8 @@ td .tm { font-size: 11px; font-weight: 600; color: var(--green); background: var
 
 .field { display: block; margin-bottom: 14px; }
 .field span { display: block; font-size: 12.5px; font-weight: 600; color: var(--ink2); margin-bottom: 5px; }
-.field input { width: 100%; padding: 10px 11px; border: 1px solid var(--line-dark); background: var(--white); font: 400 15px var(--sans); color: var(--ink); }
-.field input:focus { outline: 2px solid var(--green); outline-offset: 0; border-color: var(--green); }
+.field input, .field textarea { width: 100%; padding: 10px 11px; border: 1px solid var(--line-dark); background: var(--white); font: 400 15px var(--sans); color: var(--ink); }
+.field input:focus, .field textarea:focus { outline: 2px solid var(--green); outline-offset: 0; border-color: var(--green); }
 .field small { display: block; color: var(--muted); font-size: 12px; margin-top: 4px; line-height: 1.4; }
 .check { display: flex; gap: 8px; align-items: center; font-size: 13.5px; color: var(--ink2); margin: 4px 0 18px; }
 .primary { width: 100%; padding: 11px; border: 1px solid var(--ink); background: var(--ink); color: var(--white); font-weight: 600; cursor: pointer; }
@@ -306,6 +307,20 @@ dialog.sheet h3 { font: 600 13px var(--sans); color: var(--green); margin: 18px 
   </form>
 </dialog>
 
+<dialog class="sheet" id="planDlg">
+  <form id="planForm">
+    <button type="button" class="x" aria-label="Close">×</button>
+    <h2>Edit upcoming runs</h2>
+    <p>All race calendars share this list. Each new training run moves it forward, whatever day you run.</p>
+    <label class="field"><span>Remaining distances in km</span>
+      <textarea id="planKm" rows="6" autofocus placeholder="6 7 8"></textarea>
+      <small>Enter one week per line, starting with the runs left this week. Separate distances with spaces. Only the next three appear. Dates are flexible.</small>
+    </label>
+    <p class="error" id="planError" role="alert"></p>
+    <div class="dialog-actions"><button type="button" class="ghost" id="planCancel">Cancel</button>
+      <button type="submit" class="primary" id="planSave">Save plan</button></div>
+  </form>
+</dialog>
 <dialog class="sheet" id="raceDlg">
   <form method="dialog" id="raceForm">
     <button type="button" class="x" aria-label="Close" title="Close">×</button>
@@ -392,6 +407,9 @@ async function open_(box, key) {
 let CORE = null;          // core.json as stored (plaintext header + wraps + sealed box)
 let YEARS = {};           // year -> stored year file
 let DEK = null;
+// The initial training block uses the dashboard's data key. Edits live in encrypted core data.
+const initialPlanBox = {"iv":"5jbBVBy2T+zjUOC9","ct":"gZ1oOVEW+FAIzwIW7BiRx8T4fhW7UlKWo3hG/HQGvLvXSrqJNAxT04Fmku1DL/bSLFQTLJVsmYprXzsgIJzXoIi9zkjBKO/hB92L/kUL8oMAGTj5ya8FJHNYpfw4u+8pLUNIGA=="};
+let initialPlan;
 let DATA = null;          // { settings, races, history, hrZones, runs: {id: run} }
 const SEEN = new Set();   // versions of the data this tab has loaded or saved: any other one in the repo comes from another device
 let SAVED = {};           // path -> JSON of the plaintext last saved/loaded, to save only what changed
@@ -433,6 +451,10 @@ async function decryptAll(loaded = [CORE, YEARS]) {
     Object.assign(runsAll, yd.runs || {});
   }
   CORE = CORE_; YEARS = YEARS_; SEEN.add(CORE.updated);
+  if (!core.plan && !initialPlan) {
+    try { initialPlan = await open_(initialPlanBox, DEK); }
+    catch { console.warn("Initial plan unavailable. Use Edit plan to set upcoming runs."); }
+  }
   DATA = { ...core, runs: runsAll };
   SAVED = snapshotFiles();
   store.set(LS_CACHE, { core: CORE, years: YEARS });      // the next visit downloads only what changed
@@ -733,7 +755,38 @@ const statsHtml = t => `<div class="stats">
 
 const runButton = (r, raceDay) => `<button class="run${r.day === raceDay && r.isRace ? " race-run" : ""}" data-id="${esc(r.id)}" aria-expanded="false" style="--zc:var(--d${distBin(r.dist) + 1})" title="${DIST[distBin(r.dist)][1]}"><b>${(r.dist / 1000).toFixed(1)}<span class="unit"> km</span>${suspicious(r) ? '<span class="flag" title="Pace looks wrong">?</span>' : ""}</b><span class="l">${fmtDur(r.secs)}</span><span class="l">${fmtPace(r.pace)}</span>${r.virtual ? '<span class="l"><span class="tm">Treadmill</span></span>' : `<span class="l">↑ ${Math.round(r.elev)} m</span>`}${r.hrAvg ? `<span class="l hrl" data-hr="♥ ${r.hrAvg}">♥ ${r.hrAvg} avg</span>` : ""}${r.hrMax ? `<span class="l hrl mx">max ${r.hrMax}</span>` : ""}</button>`;
 
+// Derive progress from the log so re-syncing the same activities never advances it twice.
+function remainingWeeks(withSlots = false) {
+  const plan = DATA.plan || initialPlan;
+  if (!plan) return [];
+  const ignored = new Set(plan.logged || []);
+  let done = runs.filter(r => !r.isRace && r.day >= plan.start && !ignored.has(r.id)).length;
+  return plan.weeks.map(week => {
+    const slots = [[], [1, 3, 5], [1, 3, 5], [1, 3, 5], [1, 3, 5, 6], [1, 2, 3, 5, 6], [1, 2, 3, 4, 5, 6], [1, 2, 3, 4, 5, 6, 0]][week.length];
+    const left = week.slice(done).map(km => withSlots ? { km, slots } : km);
+    done = Math.max(0, done - week.length);
+    return left;
+  }).filter(week => week.length);
+}
+
+function upcomingLabels() {
+  const labels = new Map(), raceDays = new Set(races.map(r => r.raceDate));
+  const day = new Date(TODAY);
+  for (const week of remainingWeeks(true)) {
+    for (const { km, slots } of week) {
+      while (!slots.includes(day.getDay()) || byDay[iso(day)] || raceDays.has(iso(day))) {
+        day.setDate(day.getDate() + 1);
+      }
+      labels.set(iso(day), `<span class="planned" title="Planned · flexible date" aria-label="Planned ${km} kilometres">${km}k</span>`);
+      if (labels.size === 3) return labels;
+      day.setDate(day.getDate() + 1);
+    }
+  }
+  return labels;
+}
+
 function calendarHtml(first, last, { inRange = () => true, raceDay = null, weekLabel = () => "" } = {}) {
+  const planned = raceDay && last >= TODAY ? upcomingLabels() : new Map();
   let html = `<div class="cal">${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(d => `<div class="dow">${d}</div>`).join("")}<div class="dow week">Week</div>`;
   for (let w = mondayOf(first), i = 0; w <= last; w = new Date(w.getFullYear(), w.getMonth(), w.getDate() + 7), i++) {
     const days = Array.from({ length: 7 }, (_, k) => new Date(w.getFullYear(), w.getMonth(), w.getDate() + k));
@@ -743,7 +796,7 @@ function calendarHtml(first, last, { inRange = () => true, raceDay = null, weekL
       const key = iso(d), list = byDay[key] || [], inside = inRange(d);
       if (inside) wr.push(...list);
       const label = d.getDate() === 1 || (i === 0 && k === 0) ? fmtDate(d, { month: "short", day: "numeric" }) : d.getDate();
-      html += `<div class="day${inside ? "" : " out"}${fut ? " fut" : ""}${+d === +TODAY ? " today" : ""}${key === raceDay ? " race" : ""}"><span class="n">${label}${key === raceDay ? '<span class="rd"> · Race day</span>' : ""}</span>${inside ? list.map(r => runButton(r, raceDay)).join("") : ""}</div>`;
+      html += `<div class="day${inside ? "" : " out"}${fut ? " fut" : ""}${+d === +TODAY ? " today" : ""}${key === raceDay ? " race" : ""}"><span class="n">${label}${key === raceDay ? '<span class="rd"> · Race day</span>' : ""}</span>${inside ? list.map(r => runButton(r, raceDay)).join("") || planned.get(key) || "" : ""}</div>`;
     }
     const t = totals(wr), lab = weekLabel(i);
     html += `<div class="wk${fut ? " fut" : ""}"><span class="t">${lab}</span>${t.n ? `${lab ? " · " : ""}${t.n} run${t.n > 1 ? "s" : ""}<b>${fmtKm(t.dist)}</b>${fmtDur(t.secs)}<br>${fmtPace(t.pace)}<br>↑ ${Math.round(t.elev)} m${t.hrAvg ? `<br><span class="hrl">♥ ${t.hrAvg} avg</span>` : ""}` : (w > TODAY ? "" : `<br><span class="empty">No runs</span>`)}</div>`;
@@ -783,13 +836,14 @@ function renderRace(r) {
   const status = left < 0 ? "Finished" + (r.result ? " in " + esc(r.result) : "") : wkNow < 1 ? "Training hasn't started" : `Week ${Math.min(wkNow, weeks)} of ${weeks}`;
   $("main").innerHTML = `<div class="head"><div><h1>${esc(r.name)} ${r.race.getFullYear()}</h1>
     <p>${esc(r.distance)} · race day ${fmtDate(r.race)} · training from ${fmtDate(r.from, { weekday: "short", month: "short", day: "numeric" })} · ${status}</p>
-    <div class="head-actions"><button class="text-btn" id="editRace">Edit race</button></div></div>
+    <div class="head-actions"><button class="text-btn" id="editRace">Edit race</button>${left > 0 ? '<button class="text-btn" id="editPlan">Edit plan</button>' : ""}</div></div>
     <div class="countdown">${left >= 0 ? `<b>${left}</b><span>days to go</span>` : `<b>${esc(r.result || "Done")}</b><span>${r.result ? "finish time" : "add a finish time with Edit race"}</span>`}</div></div>
     ${statsHtml(totals(r.runs))}
     <div class="cal-head"><h2>Training calendar</h2>${legendHtml()}</div>
     ${calendarHtml(r.from, r.race, { inRange: d => d >= r.from && d <= r.race, raceDay: r.raceDate, weekLabel: i => i === weeks - 1 ? "Race week" : `Week ${i + 1}` })}
     <h2 class="section-title">Weekly distance</h2><div class="trend">${trendHtml(r, weeks)}</div>
     ${logHtml(r.runs, `Training log · ${r.runs.length} run${r.runs.length === 1 ? "" : "s"}`, r.raceDate)}`;
+  if ($("editPlan")) $("editPlan").onclick = openPlan;
   $("editRace").onclick = () => openRace(r.id);
 }
 
@@ -961,13 +1015,42 @@ function openRace(id) {
 $("addRaceBtn").onclick = () => openRace(null);
 $("raceCancel").onclick = () => $("raceDlg").close();
 const saveWith = (...args) => inTurn(() => saveChange(...args));
+let planVersion;
+function openPlan() {
+  planVersion = CORE.updated;
+  $("planKm").value = remainingWeeks().map(w => w.join(" ")).join("\n");
+  $("planError").textContent = "";
+  $("planDlg").showModal();
+}
+$("planCancel").onclick = () => $("planDlg").close();
+$("planForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const weeks = $("planKm").value.trim().split(/\n/).map(line => line.trim()).filter(Boolean)
+    .map(line => line.split(/[\s,]+/).map(Number));
+  if (weeks.some(w => w.length > 7 || w.some(km => !Number.isFinite(km) || km <= 0))) {
+    $("planError").textContent = "Enter up to seven positive distances per line, using a decimal point for fractions.";
+    return;
+  }
+  inTurn(async () => {
+    const ok = await saveChange(() => {
+      if (CORE.updated !== planVersion) {
+        rebuild(); render(false);
+        throw new Error("Your log changed. Close and reopen Edit plan to see the latest runs.");
+      }
+      const start = iso(new Date());
+      DATA.plan = { start, logged: runs.filter(r => r.day >= start).map(r => r.id), weeks };
+    }, $("planError"), $("planSave"));
+    if (ok) $("planDlg").close();
+  });
+});
+
 async function saveChange(mutate, errEl, btn) {
   btn.disabled = true; errEl.textContent = "";
-  let snapshot = JSON.stringify({ races: DATA.races, history: DATA.history });
+  let snapshot = JSON.stringify({ races: DATA.races, history: DATA.history, plan: DATA.plan });
   try {
-    if (await catchUp()) snapshot = JSON.stringify({ races: DATA.races, history: DATA.history });
+    if (await catchUp()) snapshot = JSON.stringify({ races: DATA.races, history: DATA.history, plan: DATA.plan });
     mutate(); await save(); rebuild(); render(false); idleStatus(); return true;
-  } catch (ex) { const s = JSON.parse(snapshot); DATA.races = s.races; DATA.history = s.history; errEl.textContent = ex.message || "Saving failed."; return false; }
+  } catch (ex) { const s = JSON.parse(snapshot); DATA.races = s.races; DATA.history = s.history; DATA.plan = s.plan; errEl.textContent = ex.message || "Saving failed."; return false; }
   finally { btn.disabled = false; }
 }
 $("raceForm").addEventListener("submit", async e => {
