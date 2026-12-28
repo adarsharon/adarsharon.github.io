@@ -236,31 +236,12 @@ $("setup").onsubmit = async ev => {
     if (!token) throw Error("No GitHub token yet. Add one at the bottom of adarsharon.com/pages, then try again.");
     say("Saving…");
     const sealed = await SiteLock.sealSettings(raw, (file || shared).salt, chosen);
-    await SiteLock.github(token).save(async readRepo => ({ [DATA]: sealed, ...(await listed(readRepo)) }));
+    await SiteLock.github(token).save(async () => ({ [DATA]: sealed }));
     try { localStorage.setItem(KEPT, sealed); localStorage.removeItem(LAST); } catch {}    // the site takes a minute to publish it
     file = JSON.parse(sealed); source = chosen; shownAt = 0; $("setup").hidden = true; $("content").replaceChildren(); begin();
   } catch (e) { console.warn(e); say(e.message, true); }
   $("saveLink").disabled = false;
 };
-// The first save also adds this page to the private list on /pages: a copy of the row for /running, with its own address and text.
-async function listed(readRepo) {
-  const path = "pages.html", page = await readRepo(path), line = page && page.match(/const P = (\{[^\n]*\});/);
-  if (!line) return {};
-  const bin = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), P = JSON.parse(line[1]);
-  const key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
-  const html = new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: bin(P.iv) }, key, bin(P.data))), doc = new DOMParser().parseFromString(html, "text/html");
-  const link = to => [...doc.querySelectorAll("a[href]")].find(a => new RegExp("(^|adarsharon\\.com)/" + to + "/?$").test(a.getAttribute("href")));
-  const from = link("running"), other = link("todo");
-  if (link("seminars") || !from || !other) return {};
-  let row = from; while (row.parentElement && !row.parentElement.contains(other)) row = row.parentElement;
-  const old = row.outerHTML, texts = [...row.querySelectorAll("*")].filter(e => !e.children.length && e.textContent.trim() && !from.contains(e));
-  if (html.split(old).length !== 2 || texts.length !== 1) return {};             // not laid out as expected: leave /pages alone
-  texts[0].textContent = "Seminar schedule for this year, read live from the Google Sheet.";
-  const made = row.outerHTML.replaceAll("/running", "/seminars");
-  const iv = crypto.getRandomValues(new Uint8Array(12)), text = new TextEncoder().encode(html.replace(old, () => old + "\n" + made));
-  const data = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, text);
-  return { [path]: page.replace(line[0], () => "const P = " + JSON.stringify({ ...P, iv: SiteLock.b64(iv), data: SiteLock.b64(data) }) + ";") };
-}
 
 const getJSON = async path => { try { const r = await fetch(`/${path}?t=${Date.now()}`, { cache: "no-store" }); return r.ok ? await r.json() : r.status === 404 ? null : undefined; } catch { return undefined; } };
 async function begin() {
