@@ -32,8 +32,7 @@ const EDIT_AUTHORS_URL = "https://github.com/adarsharon/adarsharon.github.io/edi
 const STATE_KEY = "arxiv-tracker-v1";
 const VISIT_GAP_MS = 30 * 60 * 1000;
 const SEEN_KEEP_MS = 90 * 86400000;
-// The lists shown last time, kept in this browser: shown at once on the next visit while INSPIRE
-// answers (which takes a few seconds), and kept on screen if INSPIRE can't be reached.
+// The lists shown last time, kept in this browser: shown only if INSPIRE can't be reached.
 const VIEW_KEY = "arxiv-tracker-view-v1";
 const VIEW_KEEP_MS = 30 * 86400000;
 
@@ -568,7 +567,6 @@ async function main() {
   // ?demo-new: also mark the top two papers and citations as New, for display only
   // (what this browser has seen is recorded exactly as on a normal visit).
   const demo = typeof location !== "undefined" && /[?&]demo-new(?:[=&]|$)/.test(location.search);
-  let shown = "";
   // Draws the lists and returns the keys that are new on this visit.
   const draw = async (v, citationError, paperError) => {
     if (v.citations.concat(v.papers).some((x) => hasTex(x.title))) await loadMath();
@@ -579,8 +577,7 @@ async function main() {
       v.citations.slice(0, 2).forEach((c) => marked.add(citationKey(c)));
       v.papers.slice(0, 2).forEach((p) => marked.add(paperKey(p)));
     }
-    const html = renderSections(v.papers, v.citations, citationError, paperError, marked);
-    if (html !== shown) { results.innerHTML = html; shown = html; }
+    results.innerHTML = renderSections(v.papers, v.citations, citationError, paperError, marked);
     if (listingEl && v.listing) { listingEl.innerHTML = formatListingLine(v.listing); listingEl.hidden = false; }
     return newKeys;
   };
@@ -598,10 +595,8 @@ async function main() {
       try { view.listing = inspireListing(d, nowMs); } catch (_) { view.listing = null; }
     })
     .catch((e) => { paperError = e.message || String(e); });
-  if (last) {
-    await draw(last, "", "");
-    status.textContent = "Showing the lists from " + ago(nowMs - last.t) + " while INSPIRE is checked for new papers…";
-  }
+  // The page says "Fetching new papers…" until everything is here. Titles usually have math, so get that ready meanwhile.
+  if (last && last.citations.concat(last.papers).some((x) => hasTex(x.title))) loadMath();
   await Promise.all([citationsTask, papersTask]);
 
   const failed = citationError || paperError;
