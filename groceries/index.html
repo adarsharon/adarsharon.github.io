@@ -73,6 +73,11 @@ details p { margin: 0 0 10px; }
 .copy button { flex: none; font-size: 14px; }
 .plain { border: 0; padding: 8px 0; color: var(--muted); text-decoration: underline; font-size: 14px; }
 
+#undo { position: fixed; z-index: 6; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom)); width: min(592px, calc(100% - 28px)); display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; background: var(--bar); color: var(--bar-text); border: 1px solid var(--line-dark); box-shadow: 0 6px 20px rgba(0, 0, 0, .28); }
+#undoText { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#undoGo { flex: none; padding: 9px 18px; border-color: currentColor; font-weight: 600; color: inherit; }
+main { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+
 .gate { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 24px; }
 .gate form, .gate section { width: min(420px, 100%); margin: 0; padding: 28px 26px 24px; background: var(--white); border: 1px solid var(--line-dark); border-top: 4px solid var(--ink); }
 .gate h1 { font: 400 38px/1 var(--serif); margin: 0 0 8px; }
@@ -136,6 +141,7 @@ details p { margin: 0 0 10px; }
     <button type="button" class="plain" id="forget">Forget the code on this device</button>
   </footer>
 </main>
+<div id="undo" role="status" hidden><span id="undoText"></span><button type="button" id="undoGo">Undo</button></div>
 </div>
 
 <script src="/tools/site-lock.js?v=5"></script>
@@ -197,9 +203,10 @@ function merge(mine, theirs) {
 const sig = p => JSON.stringify([Object.keys(p.items).sort().map(id => [id, p.items[id].at, !!p.items[id].done, !!p.items[id].del]), p.settings.ghToken || '', [...p.applied].sort()]);
 function prune() { const old = Date.now() - 30 * DAY; for (const [id, it] of Object.entries(P.items)) if (it.del && it.at < old) delete P.items[id]; }
 // the same thing written twice (by two phones, or by hand and by Siri) is one line on the list
+const ids = new WeakMap();
 function groups() {
   const by = new Map();
-  for (const it of Object.values(P.items)) if (!it.del) { const k = norm(it.t); by.has(k) || by.set(k, []); by.get(k).push(it); }
+  for (const [id, it] of Object.entries(P.items)) if (!it.del) { const k = norm(it.t); by.has(k) || by.set(k, []); by.get(k).push(it); ids.set(it, id); }
   return [...by.values()].map(g => ({ items: g, t: g.reduce((a, b) => (b.c < a.c ? b : a)).t, done: g.every(i => i.done), c: Math.max(...g.map(i => i.c)), at: Math.max(...g.map(i => i.at)) }));
 }
 function addText(t, at, id) {      // false if it is already on the list, to buy
@@ -326,8 +333,24 @@ function status(msg, bad, quiet) { const s = $('#status'); if (quiet && s.classL
 function row(list, g) {
   const li = document.createElement('li'), label = document.createElement('label'), box = document.createElement('input'), span = document.createElement('span');
   box.type = 'checkbox'; box.checked = g.done; span.textContent = g.t; span.dir = 'auto';
-  box.onchange = () => { const at = Date.now(); for (const it of g.items) { it.done = box.checked; it.at = Math.max(at, it.at + 1); } changed(); };
+  box.onchange = () => {
+    const at = Date.now(), before = snapshot(g.items);
+    for (const it of g.items) { it.done = box.checked; it.at = Math.max(at, it.at + 1); }
+    changed(); offerUndo((box.checked ? 'Ticked off ' : 'Put back ') + '\u201c' + g.t + '\u201d', before);
+  };
   label.append(box, span); li.append(label); list.append(li);
+}
+// the last change can be taken back for a few seconds: each item goes back to how it was, as a new change, so the other phone follows
+const snapshot = items => items.map(it => ({ id: ids.get(it), was: { ...it } }));
+let undoTimer;
+function offerUndo(label, before) {
+  const bar = $('#undo'); $('#undoText').textContent = label; bar.hidden = false;
+  clearTimeout(undoTimer); undoTimer = setTimeout(() => { bar.hidden = true; }, 8000);
+  $('#undoGo').onclick = () => {
+    clearTimeout(undoTimer); bar.hidden = true;
+    for (const { id, was } of before) { const it = P.items[id]; if (!it) continue; const at = Math.max(Date.now(), it.at + 1); Object.keys(it).forEach(k => delete it[k]); Object.assign(it, was, { at }); }
+    changed(); status('Undone');
+  };
 }
 function render() {
   const all = groups(), todo = all.filter(g => !g.done).sort((a, b) => b.c - a.c), done = all.filter(g => g.done).sort((a, b) => b.at - a.at);
@@ -346,9 +369,10 @@ $('#addForm').onsubmit = e => {
   if (n) changed(); else status('Already on the list');
 };
 $('#clear').onclick = () => {
-  const done = groups().filter(g => g.done); if (!done.length || !confirm('Remove the ' + done.length + (done.length === 1 ? ' item' : ' items') + ' in the cart from the list?')) return;
-  const at = Date.now(); for (const g of done) for (const it of g.items) { it.del = true; it.at = Math.max(at, it.at + 1); it.t = ''; }
-  changed();
+  const done = groups().filter(g => g.done); if (!done.length) return;
+  const at = Date.now(), before = snapshot(done.flatMap(g => g.items));
+  for (const g of done) for (const it of g.items) { it.del = true; it.at = Math.max(at, it.at + 1); it.t = ''; }
+  changed(); offerUndo('Cleared ' + done.length + (done.length === 1 ? ' item' : ' items'), before);
 };
 async function copy(value, button) { try { await navigator.clipboard.writeText(value); const was = button.textContent; button.textContent = 'Copied'; setTimeout(() => { button.textContent = was; }, 1500); } catch { prompt('Copy this:', value); } }
 document.addEventListener('click', e => { const id = e.target.dataset?.copy; if (id) copy($('#' + id).textContent, e.target); });
