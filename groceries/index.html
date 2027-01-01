@@ -63,6 +63,7 @@ li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
 footer { margin-top: 30px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
 #status { margin: 0 0 12px; }
+#install { display: block; width: 100%; margin: 0 0 14px; color: var(--ink); font-weight: 600; }
 #status.bad { color: var(--bad); font-weight: 600; }
 details { margin: 0 0 8px; }
 summary { padding: 8px 0; cursor: pointer; }
@@ -129,6 +130,7 @@ main { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
   </div>
   <footer>
     <p id="status" role="status"></p>
+    <button type="button" id="install" hidden>Install as an app</button>
     <details><summary>Share this list</summary><div>
       <p>Open <strong>adarsharon.com/groceries</strong> on the other phone and enter this code:</p>
       <div class="copy"><code id="showCode"></code><button type="button" data-copy="showCode">Copy</button></div>
@@ -438,6 +440,13 @@ $('#setupGo').onclick = async () => {
   } catch (e) { console.warn(e); err.textContent = e instanceof TokenError ? 'The site\'s GitHub token has stopped working. Set a new one at the bottom of adarsharon.com/pages first.' : e instanceof TypeError ? 'No connection. Try again.' : e.message; go.disabled = false; go.textContent = 'Set up the list'; }
 };
 $('#setupOpen').onclick = () => { render(); show('app'); status('Up to date'); };
+
+// Chrome on Android: a button that installs the page as an app of its own (its own window, not a browser tab).
+// It shows only where that is possible and not done yet.
+let installEvent;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent = e; $('#install').hidden = false; });
+addEventListener('appinstalled', () => { $('#install').hidden = true; });
+$('#install').onclick = async () => { if (!installEvent) return; installEvent.prompt(); try { await installEvent.userChoice; } catch {} installEvent = null; $('#install').hidden = true; };
 
 document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
 addEventListener('online', () => sync());

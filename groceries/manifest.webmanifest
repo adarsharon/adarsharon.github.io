@@ -1,4 +1,5 @@
 {
+  "id": "/groceries/",
   "name": "Groceries",
   "short_name": "Groceries",
   "start_url": "/groceries/",
@@ -7,7 +8,9 @@
   "background_color": "#f8f7f3",
   "theme_color": "#253438",
   "icons": [
-    { "src": "/groceries/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
-    { "src": "/groceries/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    { "src": "/groceries/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/groceries/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/groceries/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/groceries/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }
