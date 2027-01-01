@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#253438">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Groceries">
+<title>Groceries</title>
+<link rel="manifest" href="/groceries/manifest.webmanifest">
+<link rel="icon" href="/groceries/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/groceries/icon-180.png">
+<link rel="preload" href="/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts/fonts.css?v=1">
+<style>
+:root {
+  --paper: #f8f7f3; --paper-dark: #f1efe9; --white: #fffefa; --bar: #253438; --bar-text: #fffefa;
+  --ink: #253438; --muted: #646f6d; --line: #dbdfda; --line-dark: #bac7c0;
+  --orange: #a16244; --green: #46615c; --green-soft: #e4ebe7; --bad: #9c3542;
+  --serif: "EB Garamond", Georgia, "Times New Roman", serif;
+  --sans: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #141c1e; --paper-dark: #10171a; --white: #1d282b; --bar: #0d1416; --bar-text: #eef1ee;
+    --ink: #e9edea; --muted: #97a5a1; --line: #2c3a3d; --line-dark: #43555a;
+    --orange: #d39572; --green: #8fb3aa; --green-soft: #26363a; --bad: #e58b96;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--paper); color: var(--ink); font: 400 17px/1.45 var(--sans); -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; }
+[hidden] { display: none !important; }
+button { font: inherit; color: inherit; cursor: pointer; background: none; border: 1px solid var(--line-dark); border-radius: 0; padding: 10px 14px; }
+button:disabled { opacity: .55; cursor: default; }
+:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+.primary { background: var(--bar); color: var(--bar-text); border-color: var(--bar); font-weight: 600; }
+@media (prefers-color-scheme: dark) { .primary { background: var(--green); color: #10171a; border-color: var(--green); } }
+
+.topbar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; min-height: 54px; padding: env(safe-area-inset-top) 18px 0; background: var(--bar); color: var(--bar-text); }
+.topbar h1 { margin: 0; font: 500 24px/1 var(--serif); }
+.topbar #count { margin-left: auto; font-size: 14px; opacity: .8; }
+main { width: min(620px, 100%); margin: 0 auto; padding: 14px 14px calc(40px + env(safe-area-inset-bottom)); }
+
+#addForm { display: flex; gap: 8px; margin: 4px 0 16px; }
+#addForm input { flex: 1; min-width: 0; padding: 12px 14px; border: 1px solid var(--line-dark); border-radius: 0; background: var(--white); color: inherit; font: inherit; }
+#addForm button { flex: none; padding: 12px 18px; }
+
+ul { list-style: none; margin: 0; padding: 0; background: var(--white); border: 1px solid var(--line); }
+li + li { border-top: 1px solid var(--line); }
+li label { display: flex; align-items: center; gap: 14px; min-height: 54px; padding: 10px 14px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+li input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--green); cursor: pointer; }
+li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#done li span { color: var(--muted); text-decoration: line-through; }
+#done { background: var(--paper-dark); }
+.empty { margin: 26px 6px; color: var(--muted); text-align: center; }
+.sub { display: flex; align-items: center; gap: 10px; margin: 26px 2px 8px; }
+.sub h2 { margin: 0 auto 0 0; font: 600 13px/1.4 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--green); }
+.sub button { padding: 7px 12px; font-size: 14px; }
+
+footer { margin-top: 30px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+#status { margin: 0 0 12px; }
+#status.bad { color: var(--bad); font-weight: 600; }
+details { margin: 0 0 8px; }
+summary { padding: 8px 0; cursor: pointer; }
+details > div { padding: 4px 0 12px; }
+details p { margin: 0 0 10px; }
+.copy { display: flex; gap: 8px; align-items: stretch; margin: 0 0 10px; }
+.copy code { flex: 1; min-width: 0; padding: 9px 10px; background: var(--white); border: 1px solid var(--line); font: 14px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; color: var(--ink); }
+.copy button { flex: none; font-size: 14px; }
+.plain { border: 0; padding: 8px 0; color: var(--muted); text-decoration: underline; font-size: 14px; }
+
+.gate { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 24px; }
+.gate form, .gate section { width: min(420px, 100%); margin: 0; padding: 28px 26px 24px; background: var(--white); border: 1px solid var(--line-dark); border-top: 4px solid var(--ink); }
+.gate h1 { font: 400 38px/1 var(--serif); margin: 0 0 8px; }
+.gate p { margin: 0 0 16px; color: var(--muted); font-size: 15px; }
+.gate label { display: block; margin: 0 0 12px; font-size: 13px; font-weight: 600; }
+.gate input { display: block; width: 100%; margin: 5px 0 0; padding: 11px 12px; border: 1px solid var(--line-dark); border-radius: 0; background: var(--white); color: inherit; font: 400 17px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.gate .error { color: var(--bad); font-weight: 600; }
+.gate .error:empty { display: none; }
+.gate button { display: block; width: 100%; }
+.gate .copy button { width: auto; }
+.gate .copy code { font-size: 17px; }
+</style>
+</head>
+<body>
+
+<div class="gate" id="wait"><section><h1>Groceries</h1><p id="waitMsg">Opening…</p></section></div>
+
+<div class="gate" id="lock" hidden><form id="lockForm">
+  <h1>Groceries</h1>
+  <p>This list is private. Enter its code once and this device remembers it.</p>
+  <label>Code<input id="code" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
+  <p class="error" id="lockErr" role="alert"></p>
+  <button class="primary" id="lockGo">Open</button>
+</form></div>
+
+<div class="gate" id="setup" hidden><section>
+  <h1>Groceries</h1>
+  <div id="setupStart">
+    <p>This list hasn't been set up yet. Setting it up makes a code that opens the list on each phone.</p>
+    <p class="error" id="setupErr" role="alert"></p>
+    <button class="primary" id="setupGo">Set up the list</button>
+  </div>
+  <div id="setupDone" hidden>
+    <p>The list is ready. This is its code. Each phone needs it once, so send it to whoever shares the list.</p>
+    <div class="copy"><code id="newCode"></code><button type="button" data-copy="newCode">Copy</button></div>
+    <button class="primary" id="setupOpen">Open the list</button>
+  </div>
+</section></div>
+
+<div id="app" hidden>
+<header class="topbar"><h1>Groceries</h1><span id="count"></span></header>
+<main>
+  <form id="addForm"><input id="new" dir="auto" enterkeyhint="done" autocomplete="off" placeholder="Add an item" aria-label="Add an item"><button class="primary">Add</button></form>
+  <ul id="todo" aria-label="To buy"></ul>
+  <p class="empty" id="empty" hidden>Nothing to buy. Add something above, or say “Hey Siri, add milk to the groceries list.”</p>
+  <div id="doneBox" hidden>
+    <div class="sub"><h2>In the cart</h2><button type="button" id="clear">Clear</button></div>
+    <ul id="done" aria-label="In the cart"></ul>
+  </div>
+  <footer>
+    <p id="status" role="status"></p>
+    <details><summary>Share this list</summary><div>
+      <p>Open <strong>adarsharon.com/groceries</strong> on the other phone and enter this code:</p>
+      <div class="copy"><code id="showCode"></code><button type="button" data-copy="showCode">Copy</button></div>
+    </div></details>
+    <details><summary>Siri set-up</summary><div>
+      <p>For the automation that sends Siri's items here. Its instructions say where each of these goes.</p>
+      <div class="copy"><code id="hookUrl"></code><button type="button" data-copy="hookUrl">Copy</button></div>
+      <div class="copy"><code id="hookKey">Bearer ••••••••</code><button type="button" id="copyKey">Copy key</button></div>
+    </div></details>
+    <button type="button" class="plain" id="forget">Forget the code on this device</button>
+  </footer>
+</main>
+</div>
+
+<script src="/tools/site-lock.js?v=5"></script>
+<script>
+'use strict';
+/* A shared groceries list.
+   The list is kept encrypted (AES-256-GCM) on its own branch of the site's repository, so saving it never rebuilds the site.
+   The key comes from the list's code (PBKDF2-SHA256); the code is made at set-up and is long enough that it can't be guessed.
+   Every device keeps its own copy and merges: each item carries the time of its last change, and the later change wins,
+   so two phones can edit at once, and edits made with no connection go out later.
+   Items sent from outside (Siri, through .github/workflows/groceries.yml) arrive as files in groceries/inbox/, encrypted to
+   this list's public key; whichever device sees them first adds them and removes the files. */
+const REPO = 'adarsharon/adarsharon.github.io', BRANCH = 'groceries-data', DATA = 'groceries/data.json', INBOX = 'groceries/inbox/';
+const API = 'https://api.github.com/repos/' + REPO, RAW = 'https://raw.githubusercontent.com/' + REPO + '/' + BRANCH + '/' + DATA;
+const ITER = 600000, KEY_STORE = 'groceries:key', CACHE_STORE = 'groceries:cache', DAY = 864e5, CURVE = { name: 'ECDH', namedCurve: 'P-256' };
+
+const $ = s => document.querySelector(s);
+const utf8 = s => new TextEncoder().encode(s), text = u => new TextDecoder().decode(u), rnd = n => crypto.getRandomValues(new Uint8Array(n));
+const un = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const b64 = a => { let s = ''; const u = new Uint8Array(a); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+const store = { get: k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }, del: k => { try { localStorage.removeItem(k); } catch {} } };
+
+/* ---------- locking ---------- */
+const normCode = s => s.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/[il]/g, '1');      // the code has no i, l, o or 0
+async function rawKey(code, salt) {
+  const m = await crypto.subtle.importKey('raw', utf8(normCode(code)), 'PBKDF2', false, ['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: ITER }, m, 256));
+}
+const aes = raw => crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
+async function seal(k, value) {
+  const iv = rnd(12), ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, utf8(JSON.stringify(value))));
+  const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12); return b64(out);
+}
+async function unseal(k, blob) { const b = un(blob); return JSON.parse(text(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, k, b.slice(12)))); }
+function makeCode() {      // 20 characters from 32 that aren't easily confused: 100 bits
+  const pick = [...rnd(20)].map(n => 'abcdefghjkmnpqrstuvwxyz123456789'[n % 32]);
+  return [0, 5, 10, 15].map(i => pick.slice(i, i + 5).join('')).join('-');
+}
+
+/* ---------- the list ---------- */
+// P = { items: { id: { t: text, c: when added, at: when last changed, done, del } }, settings: { ghToken, tokenFrom, inboxPrivate, code }, applied: [inbox ids] }
+let key, salt, inboxKey, P, remoteSig = '', head = '', dataSha = '', treeSha = '', files = null;
+const shape = p => ({ v: 1, items: p.items || {}, settings: p.settings || {}, applied: p.applied || [] });
+const norm = t => t.normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
+const clean = t => String(t).replace(/\s+/g, ' ').trim().slice(0, 200);
+const rid = () => b64(rnd(9)).replace(/[+/]/g, '-');
+function newer(a, b) {
+  if (!a || !b) return a || b;
+  if (a.at !== b.at) return a.at > b.at ? a : b;
+  if (!a.del !== !b.del) return a.del ? a : b;
+  return !a.done !== !b.done && b.done ? b : a;
+}
+function merge(mine, theirs) {
+  const items = {};
+  for (const id of new Set([...Object.keys(mine.items), ...Object.keys(theirs.items)])) items[id] = newer(mine.items[id], theirs.items[id]);
+  const tok = (theirs.settings.tokenFrom || '') > (mine.settings.tokenFrom || '') ? theirs.settings : mine.settings;
+  return { v: 1, items, settings: { ...theirs.settings, ...mine.settings, ghToken: tok.ghToken, tokenFrom: tok.tokenFrom }, applied: [...new Set([...mine.applied, ...theirs.applied])].sort().slice(-300) };
+}
+const sig = p => JSON.stringify([Object.keys(p.items).sort().map(id => [id, p.items[id].at, !!p.items[id].done, !!p.items[id].del]), p.settings.ghToken || '', [...p.applied].sort()]);
+function prune() { const old = Date.now() - 30 * DAY; for (const [id, it] of Object.entries(P.items)) if (it.del && it.at < old) delete P.items[id]; }
+// the same thing written twice (by two phones, or by hand and by Siri) is one line on the list
+function groups() {
+  const by = new Map();
+  for (const it of Object.values(P.items)) if (!it.del) { const k = norm(it.t); by.has(k) || by.set(k, []); by.get(k).push(it); }
+  return [...by.values()].map(g => ({ items: g, t: g.reduce((a, b) => (b.c < a.c ? b : a)).t, done: g.every(i => i.done), c: Math.max(...g.map(i => i.c)), at: Math.max(...g.map(i => i.at)) }));
+}
+function addText(t, at, id) {      // false if it is already on the list, to buy
+  const same = Object.values(P.items).filter(it => !it.del && norm(it.t) === norm(t));
+  if (same.some(it => !it.done)) return false;
+  if (same.length) for (const it of same) { it.done = false; it.at = Math.max(at, it.at + 1); it.c = it.at; }
+  else P.items[id || rid()] = { t, c: at, at, done: false };
+  return true;
+}
+
+/* ---------- this device's copy ---------- */
+async function saveCache() { store.set(CACHE_STORE, { salt, inboxKey, blob: await seal(key, P), remoteSig, head, dataSha }); }
+let saving = Promise.resolve();
+function changed() { render(); saving = saving.then(saveCache).catch(() => {}); sync(); }
+
+/* ---------- the copy on GitHub ---------- */
+class TokenError extends Error {}
+async function gh(path, opts = {}) {
+  const r = await fetch(API + path, { ...opts, cache: 'no-store', headers: { Authorization: 'Bearer ' + P.settings.ghToken, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', ...(opts.body ? { 'Content-Type': 'application/json' } : {}) } });
+  if (r.status === 401) throw new TokenError();
+  return r;
+}
+const good = async (p, what) => { const r = await p; if (!r.ok) throw Error((what || 'GitHub had a problem') + ' (' + r.status + ')'); return r.json(); };
+const post = (path, body) => good(gh(path, { method: 'POST', body: JSON.stringify(body) }), 'Saving failed');
+const blobText = async sha => text(un((await good(gh('/git/blobs/' + sha))).content.replace(/\n/g, '')));
+async function gitSha(content) { const body = utf8(content), headBytes = utf8('blob ' + body.length + '\0'), all = new Uint8Array(headBytes.length + body.length); all.set(headBytes); all.set(body, headBytes.length); return [...new Uint8Array(await crypto.subtle.digest('SHA-1', all))].map(b => b.toString(16).padStart(2, '0')).join(''); }
+const idOf = path => path.slice(INBOX.length).replace(/\.json$/, ''), unreadable = new Set();
+
+async function openBatch(f) {
+  const priv = await crypto.subtle.importKey('jwk', P.settings.inboxPrivate, CURVE, false, ['deriveKey']);
+  const epk = await crypto.subtle.importKey('jwk', f.epk, CURVE, false, []);
+  const k = await crypto.subtle.deriveKey({ name: 'ECDH', public: epk }, priv, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  return JSON.parse(text(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: un(f.iv) }, k, un(f.ct))));
+}
+// take in what the repository has that this device doesn't: the other phone's changes, and items waiting in the inbox
+async function integrate() {
+  let news = false;
+  const sha = files[DATA];
+  if (sha && sha !== dataSha) {
+    const theirs = shape(await unseal(key, JSON.parse(await blobText(sha)).blob)), before = sig(P);
+    P = merge(P, theirs); remoteSig = sig(theirs); dataSha = sha; news = sig(P) !== before;
+  }
+  for (const path of Object.keys(files).filter(p => p.startsWith(INBOX)).sort()) {
+    const id = idOf(path);
+    if (P.applied.includes(id) || unreadable.has(id)) continue;
+    const sealed = await blobText(files[path]);
+    try {
+      const batch = await openBatch(JSON.parse(sealed)), at = Number(batch.at) || Date.now();
+      (batch.items || []).forEach((t, i) => { t = clean(t); if (t) addText(t, at + i, id + ':' + i); });
+      P.applied.push(id); news = true;
+    } catch (e) { unreadable.add(id); console.warn('an inbox file could not be opened', e); }
+  }
+  return news;
+}
+async function syncOnce() {
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const h = (await good(gh('/git/ref/heads/' + BRANCH), 'Could not read the list')).object.sha;
+    if (h !== head || !files) {
+      const tree = (await good(gh('/git/commits/' + h))).tree.sha, listing = await good(gh('/git/trees/' + tree + '?recursive=1'));
+      files = Object.fromEntries(listing.tree.filter(e => e.type === 'blob').map(e => [e.path, e.sha])); treeSha = tree;
+      let news;
+      try { news = await integrate(); } catch (e) { files = null; if (e.name === 'OperationError') return lockedOut(); throw e; }
+      head = h; await saveCache(); if (news) render();
+    }
+    const spent = Object.keys(files).filter(p => p.startsWith(INBOX) && P.applied.includes(idOf(p)));
+    if (sig(P) === remoteSig && !spent.length) return;
+    prune(); status('Saving…', false, true);
+    const mine = sig(P), content = JSON.stringify({ v: 1, updated: new Date().toISOString(), salt, inboxKey, blob: await seal(key, P) });
+    const entries = [{ path: DATA, mode: '100644', type: 'blob', content }, ...spent.map(path => ({ path, mode: '100644', type: 'blob', sha: null }))];
+    const t = await post('/git/trees', { base_tree: treeSha, tree: entries });
+    const c = await post('/git/commits', { message: 'Update data', tree: t.sha, parents: [h] });
+    const u = await gh('/git/refs/heads/' + BRANCH, { method: 'PATCH', body: JSON.stringify({ sha: c.sha }) });
+    if (u.ok) {
+      head = c.sha; treeSha = t.sha; remoteSig = mine; dataSha = await gitSha(content);
+      files = { ...files, [DATA]: dataSha }; for (const p of spent) delete files[p];
+      await saveCache(); return;
+    }
+    if (u.status !== 422) throw Error('Saving failed (' + u.status + ')');      // 422: the other phone saved in the meantime; take that in and try again
+  }
+  throw Error('The list is busy; it will try again');
+}
+let running = null, again = false;
+function sync() {
+  if (!key || !P) return Promise.resolve();
+  if (running) { again = true; return running; }
+  running = (async () => {
+    try {
+      do { again = false; await syncOnce(); } while (again);
+      status('Up to date');
+    } catch (e) {
+      if (e instanceof TokenError) { if (await takeToken() || await fetchToken()) { again = true; } else status('The site\'s GitHub key has stopped working. Open this page on a device where Adar\'s private pages are unlocked to renew it.', true); }
+      else if (e instanceof TypeError) status('No connection. Changes are kept on this device and sent when it is back.', true);
+      else { console.warn(e); status(e.message + '.', true); }
+    } finally { running = null; if (again) { again = false; sync(); } }
+  })();
+  return running;
+}
+// a device that has the site's private pages unlocked carries the site's current GitHub token over to the list
+async function takeToken() {
+  try {
+    const site = globalThis.SiteLock && SiteLock.remembered(); if (!site) return false;
+    const r = await fetch('/shared/settings.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return false;
+    const file = await r.json(), s = P.settings;
+    if (s.tokenFrom && file.updated <= s.tokenFrom) return false;
+    const token = await SiteLock.token(file, site);
+    if (!token || token === s.ghToken) return false;
+    Object.assign(s, { ghToken: token, tokenFrom: file.updated }); await saveCache(); return true;
+  } catch (e) { console.warn('could not take the site\'s token', e); return false; }
+}
+
+// any other device: the renewed token is in the saved list, which can be read without one
+async function fetchToken() {
+  try {
+    const file = await remoteFile(), was = P.settings.ghToken; if (!file) return false;
+    P = merge(P, shape(await unseal(key, file.blob)));
+    if (P.settings.ghToken === was) return false;
+    await saveCache(); render(); return true;
+  } catch (e) { console.warn('could not look for a renewed token', e); return false; }
+}
+
+/* ---------- the page ---------- */
+function show(id) { for (const x of ['wait', 'lock', 'setup', 'app']) $('#' + x).hidden = x !== id; }
+function status(msg, bad, quiet) { const s = $('#status'); if (quiet && s.classList.contains('bad')) return; s.textContent = msg; s.classList.toggle('bad', !!bad); }
+function row(list, g) {
+  const li = document.createElement('li'), label = document.createElement('label'), box = document.createElement('input'), span = document.createElement('span');
+  box.type = 'checkbox'; box.checked = g.done; span.textContent = g.t; span.dir = 'auto';
+  box.onchange = () => { const at = Date.now(); for (const it of g.items) { it.done = box.checked; it.at = Math.max(at, it.at + 1); } changed(); };
+  label.append(box, span); li.append(label); list.append(li);
+}
+function render() {
+  const all = groups(), todo = all.filter(g => !g.done).sort((a, b) => b.c - a.c), done = all.filter(g => g.done).sort((a, b) => b.at - a.at);
+  $('#todo').replaceChildren(); $('#done').replaceChildren();
+  for (const g of todo) row($('#todo'), g);
+  for (const g of done) row($('#done'), g);
+  $('#todo').hidden = !todo.length; $('#empty').hidden = !!todo.length; $('#doneBox').hidden = !done.length;
+  $('#count').textContent = todo.length ? todo.length + (todo.length === 1 ? ' item' : ' items') : '';
+  $('#showCode').textContent = P.settings.code || ''; $('#hookUrl').textContent = API + '/dispatches';
+}
+$('#addForm').onsubmit = e => {
+  e.preventDefault();
+  const input = $('#new'), now = Date.now(); let n = 0;
+  input.value.split(/[,\n]/).map(clean).filter(Boolean).forEach((t, i) => { if (addText(t, now + i)) n++; });
+  input.value = ''; input.focus();
+  if (n) changed(); else status('Already on the list');
+};
+$('#clear').onclick = () => {
+  const done = groups().filter(g => g.done); if (!done.length || !confirm('Remove the ' + done.length + (done.length === 1 ? ' item' : ' items') + ' in the cart from the list?')) return;
+  const at = Date.now(); for (const g of done) for (const it of g.items) { it.del = true; it.at = Math.max(at, it.at + 1); it.t = ''; }
+  changed();
+};
+async function copy(value, button) { try { await navigator.clipboard.writeText(value); const was = button.textContent; button.textContent = 'Copied'; setTimeout(() => { button.textContent = was; }, 1500); } catch { prompt('Copy this:', value); } }
+document.addEventListener('click', e => { const id = e.target.dataset?.copy; if (id) copy($('#' + id).textContent, e.target); });
+$('#copyKey').onclick = e => copy('Bearer ' + P.settings.ghToken, e.target);
+$('#forget').onclick = () => { if (confirm('Forget the code on this device? The list stays; you will need the code to open it here again.')) { store.del(KEY_STORE); store.del(CACHE_STORE); location.reload(); } };
+function lockedOut() { store.del(KEY_STORE); store.del(CACHE_STORE); location.reload(); }      // the list was set up again with a new code
+
+async function open(raw, p) {
+  key = await aes(raw); P = shape(p); store.set(KEY_STORE, b64(raw));
+  render(); show('app'); status('Checking for changes…');
+  await takeToken(); sync();
+}
+async function remoteFile() {      // the list as the repository has it, or null if there is none yet
+  try {
+    const r = await fetch(API + '/contents/' + DATA + '?ref=' + BRANCH, { cache: 'no-store', headers: { Accept: 'application/vnd.github.raw+json' } });
+    if (r.status === 404) return null; if (r.ok) return await r.json();
+  } catch {}
+  const r = await fetch(RAW + '?t=' + Date.now(), { cache: 'no-store' });
+  if (r.status === 404) return null; if (!r.ok) throw Error('unreachable'); return r.json();
+}
+async function start() {
+  const kept = store.get(KEY_STORE), cache = store.get(CACHE_STORE);
+  if (kept && cache) try {      // this device's own copy, at once; what is new comes in with the first sync
+    const p = await unseal(await aes(un(kept)), cache.blob);
+    ({ salt, inboxKey, remoteSig = '', head = '', dataSha = '' } = cache);
+    return open(un(kept), p);
+  } catch (e) { console.warn('this device\'s copy could not be opened', e); }
+  let file;
+  try { file = await remoteFile(); } catch { $('#waitMsg').textContent = 'The list can\'t be reached right now. Check your connection and reload.'; return; }
+  if (!file) return show('setup');
+  const use = async raw => { const p = await unseal(await aes(raw), file.blob); salt = file.salt; inboxKey = file.inboxKey; remoteSig = sig(shape(p)); await open(raw, p); };
+  if (kept) try { return await use(un(kept)); } catch {}
+  show('lock'); $('#code').focus();
+  $('#lockForm').onsubmit = async e => {
+    e.preventDefault(); const go = $('#lockGo'); go.disabled = true; go.textContent = 'Opening…'; $('#lockErr').textContent = '';
+    try { await use(await rawKey($('#code').value, un(file.salt))); }
+    catch (err) { console.warn(err); $('#lockErr').textContent = err.name === 'OperationError' ? 'That code doesn\'t open the list.' : 'Something went wrong (' + err.message + ').'; }
+    go.disabled = false; go.textContent = 'Open';
+  };
+}
+
+/* ---------- set-up: once, on a device where the site's private pages are unlocked ---------- */
+$('#setupGo').onclick = async () => {
+  const go = $('#setupGo'), err = $('#setupErr'); go.disabled = true; go.textContent = 'Setting up…'; err.textContent = '';
+  try {
+    const site = globalThis.SiteLock && SiteLock.remembered();
+    if (!site) throw Error('Set-up has to be done by Adar: open adarsharon.com/pages on this device, unlock it, then come back here.');
+    const shared = await (await fetch('/shared/settings.json?t=' + Date.now(), { cache: 'no-store' })).json(), ghToken = await SiteLock.token(shared, site);
+    if (!ghToken) throw Error('The site has no GitHub token saved. Set one at the bottom of adarsharon.com/pages first.');
+    const code = makeCode(), saltBytes = rnd(16), raw = await rawKey(code, saltBytes), pair = await crypto.subtle.generateKey(CURVE, true, ['deriveKey']);
+    const inboxPrivate = await crypto.subtle.exportKey('jwk', pair.privateKey), { d, ...pub } = inboxPrivate;
+    key = await aes(raw); salt = b64(saltBytes); inboxKey = { ...pub, key_ops: [] };
+    P = shape({ settings: { ghToken, tokenFrom: shared.updated, inboxPrivate, code } });
+    const content = JSON.stringify({ v: 1, updated: new Date().toISOString(), salt, inboxKey, blob: await seal(key, P) });
+    const t = await post('/git/trees', { tree: [{ path: DATA, mode: '100644', type: 'blob', content }] });
+    const c = await post('/git/commits', { message: 'Update data', tree: t.sha, parents: [] });
+    const made = await gh('/git/refs', { method: 'POST', body: JSON.stringify({ ref: 'refs/heads/' + BRANCH, sha: c.sha }) });
+    if (made.status === 422) { location.reload(); return; }      // it was set up from another device a moment ago
+    if (!made.ok) throw Error('GitHub would not save the list (' + made.status + ').');
+    head = c.sha; treeSha = t.sha; remoteSig = sig(P); dataSha = await gitSha(content); files = { [DATA]: dataSha };
+    store.set(KEY_STORE, b64(raw)); await saveCache();
+    $('#newCode').textContent = code; $('#setupStart').hidden = true; $('#setupDone').hidden = false;
+  } catch (e) { console.warn(e); err.textContent = e instanceof TokenError ? 'The site\'s GitHub token has stopped working. Set a new one at the bottom of adarsharon.com/pages first.' : e instanceof TypeError ? 'No connection. Try again.' : e.message; go.disabled = false; go.textContent = 'Set up the list'; }
+};
+$('#setupOpen').onclick = () => { render(); show('app'); status('Up to date'); };
+
+document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
+addEventListener('online', () => sync());
+setInterval(() => { if (!document.hidden) sync(); }, 20000);
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/groceries/sw.js').catch(() => {});
+start().catch(e => { console.error(e); $('#waitMsg').textContent = 'The list could not be opened (' + e.message + '). Reload the page; if it keeps happening, tell Claude this message.'; show('wait'); });
+</script>
+</body>
+</html>
