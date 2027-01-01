@@ -209,7 +209,9 @@ const ids = new WeakMap();
 function groups() {
   const by = new Map();
   for (const [id, it] of Object.entries(P.items)) if (!it.del) { const k = norm(it.t); by.has(k) || by.set(k, []); by.get(k).push(it); ids.set(it, id); }
-  return [...by.values()].map(g => ({ items: g, t: g.reduce((a, b) => (b.c < a.c ? b : a)).t, done: g.every(i => i.done), c: Math.max(...g.map(i => i.c)), at: Math.max(...g.map(i => i.at)) }));
+  // ties are settled the same way on every phone, so both show the same wording in the same order
+  const first = g => g.reduce((a, b) => (b.c < a.c || (b.c === a.c && ids.get(b) < ids.get(a)) ? b : a));
+  return [...by].map(([k, g]) => ({ key: k, items: g, t: first(g).t, done: g.every(i => i.done), c: Math.max(...g.map(i => i.c)), at: Math.max(...g.map(i => i.at)) }));
 }
 function addText(t, at, id) {      // false if it is already on the list, to buy
   const same = Object.values(P.items).filter(it => !it.del && norm(it.t) === norm(t));
@@ -355,7 +357,7 @@ function offerUndo(label, before) {
   };
 }
 function render() {
-  const all = groups(), todo = all.filter(g => !g.done).sort((a, b) => b.c - a.c), done = all.filter(g => g.done).sort((a, b) => b.at - a.at);
+  const all = groups(), tie = (a, b) => (a.key < b.key ? -1 : 1), todo = all.filter(g => !g.done).sort((a, b) => b.c - a.c || tie(a, b)), done = all.filter(g => g.done).sort((a, b) => b.at - a.at || tie(a, b));
   $('#todo').replaceChildren(); $('#done').replaceChildren();
   for (const g of todo) row($('#todo'), g);
   for (const g of done) row($('#done'), g);
